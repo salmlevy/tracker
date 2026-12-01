@@ -32,7 +32,6 @@ async function abrirPush(page) {
   await page.goto("/");
   await page.locator("[data-tab='pesas']").click();
   await page.getByRole("button", { name: /Push/ }).click();
-  await page.locator("[data-esfuerzo-ask]").getByRole("radio", { name: "Hoy normal" }).click();
   await page.getByRole("button", { name: "Empezar Push" }).click();
   await expect(page.locator(".sess-head")).toBeVisible();
 }

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { OPCION_NORMAL, OPCION_SI, PREGUNTA_EMPUJE, aplicarEmpuje } from "./esfuerzo.js";
+import { OPCION_NORMAL, OPCION_SI, PREGUNTA_EMPUJE, aplicarEmpuje, empujePendiente } from "./esfuerzo.js";
 import { pasoSiguiente } from "./progresion.js";
 
 const press = { id: "a1", step: 5, rng: [8, 12], type: "weight" };
@@ -45,5 +45,20 @@ assert.equal(pasoSiguiente.length <= 3, true);
 const raro = aplicarEmpuje([{ w: 132.5, r: 12 }], { step: 5, rng: [8, 12], type: "weight" }, { si: true });
 assert.equal(raro[0].w % 5, 0);
 assert.equal(Number.isInteger(raro[0].w), true);
+
+const hecho = (day, empuje, date) => ({
+  date,
+  day,
+  empuje,
+  logs: { a1: { v: "main", sets: [{ w: 100, r: 8, done: true }] } },
+});
+const marca = [hecho("A", true, "2026-11-01"), hecho("A", false, "2026-11-20")];
+const copia = JSON.stringify(marca);
+assert.equal(empujePendiente([], "A"), false);
+assert.equal(empujePendiente(marca, "A"), false);
+assert.equal(empujePendiente([hecho("A", true, "2026-11-20"), hecho("B", false, "2026-11-21")], "A"), true);
+assert.equal(empujePendiente([hecho("A", true, "2026-11-20")], "B"), false);
+assert.equal(empujePendiente([{ date: "2026-11-20", day: "A", empuje: true, logs: {} }], "A"), false);
+assert.equal(JSON.stringify(marca), copia);
 
 console.log("esfuerzo ok");

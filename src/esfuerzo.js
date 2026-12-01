@@ -1,5 +1,8 @@
-/* Empuje de una sola sesión. No se guarda como regla permanente:
-   la siguiente sesión mira lo que de verdad se completó. */
+/* La pregunta se hace al cerrar. Si dice que sí, la siguiente sesión
+   del mismo día lleva un extra chico. No reescribe lo ya hecho. */
+
+import { sessionHasWork } from "./regreso.js";
+import { esSinGym } from "./sinGym.js";
 
 export const PREGUNTA_EMPUJE = "¿Hoy quieres empujarle un poco más?";
 export const OPCION_SI = "Sí";
@@ -40,7 +43,16 @@ export function aplicarEmpuje(sets, ex, opts) {
   return list.map((s, i) => (i === 0 ? { ...s, r: (Number(s.r) || 0) + bumpR } : s));
 }
 
-/* La progresión no recibe la pregunta: solo el peso y las reps hechas. */
+/* La última sesión de ese día, si al cerrarla dijo que sí. */
+export function empujePendiente(hist, dayId) {
+  const list = (hist || []).filter((s) => s && s.day === dayId && !esSinGym(s) && sessionHasWork(s));
+  if (!list.length) return false;
+  const orden = list.slice().sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+  return orden[orden.length - 1].empuje === true;
+}
+
+/* La doble progresión no lee la pregunta: solo el peso y las reps hechas.
+   El extra se suma después, y solo en la sesión que sigue a un sí. */
 export function empujeNoEntraEnProgresion(paso) {
   return typeof paso === "function" && paso.length <= 3;
 }

@@ -5,7 +5,7 @@ import { HOMBRO_KEY, HOMBRO_DIAS, DOLOR_MAX, registrar, semanaRehab, bumpRehab, 
 import { MODOS, MODO_INFO, isModo, capSets } from "./modo.js";
 import { diaDeSesion } from "./escala.js";
 import { RUTINA_ID, diaUnico, minutosDe } from "./rutina.js";
-import { OPCION_NORMAL, OPCION_SI, PREGUNTA_EMPUJE, aplicarEmpuje } from "./esfuerzo.js";
+import { OPCION_NORMAL, OPCION_SI, PREGUNTA_EMPUJE, aplicarEmpuje, empujePendiente } from "./esfuerzo.js";
 import { aplicarPausa, estadoPausa, histParaProgresion, marcaPausa } from "./pausa.js";
 import { activeType, afterCompleteOpenIds, altPrevSets, applyVuelta, cuesFor, firstPendingExId, fmtClock, isKeyboardChromeOpen, keyboardInsetPx, lastOptFor, nextSessionExId, noteFixedBox, optLabel, padPlan, referenciaHref, resolveOpt, sessionExIds, shouldDockNote, stopVuelta, viewEx, vueltaHeldSec, youtubeHref } from "./exTools.js";
 import { DAYS, ORDER } from "./dias.js";
@@ -304,12 +304,12 @@ function sessionDayFull(dayId, energy, hombro) {
   const molestia = !!(hombro && (hombro.dolor || hombro.molestia));
   return diaDeSesion(dayId, energy, { molestia, semana: (hombro && hombro.semana) || 1 });
 }
-function planInfo(energy, pausa, empuje, day) {
+function planInfo(energy, pausa, hist, dayId, day, empujeAhora) {
   const legado = isModo(energy);
   return {
     legado,
     pausa: legado ? null : (pausa || null),
-    empuje: !legado && !!empuje,
+    empuje: !legado && (empujeAhora === true || empujePendiente(hist, dayId)),
     serieExtraId: !legado && day ? (((day.ex || []).find((e) => e && !e.warm) || {}).id || "") : "",
     timeZone: deviceTimeZone(),
   };
@@ -1847,10 +1847,9 @@ const GymPicker = ({ gyms, gymId, propuesta, aviso, onElegir, onCrear, onEditar,
 /* ============ HOME ============ */
 const Home = ({ hombroReg, hist, gyms, gymId, propuesta, avisoGym, onElegirGym, onCrearGym, onEditarGym, onConfirmarGym, onDetectarGym, onUbicacionGym, onStart, onStartSin, onDelete, onEditDate, onImport, msg, troteRef, ongoing, onResume, prefDay, pausa, fb, onCambio, onCambioDismiss, onCambioText }) => {
   const [pick, setPick] = useState(null);
-  const [empujeHoy, setEmpujeHoy] = useState(null);
   const [dolorHoy, setDolorHoy] = useState(null);
-  useEffect(() => { setEmpujeHoy(null); setDolorHoy(null); }, [pick]);
-  const listo = pick === SIN_GYM_ID ? dolorHoy !== null : empujeHoy !== null;
+  useEffect(() => { setDolorHoy(null); }, [pick]);
+  const listo = pick === SIN_GYM_ID ? dolorHoy !== null : !!pick;
   const curva = curvaDolor(hombroReg);
   const [delIdx, setDelIdx] = useState(null);
   const [showHist, setShowHist] = useState(false);
@@ -1921,17 +1920,8 @@ const Home = ({ hombroReg, hist, gyms, gymId, propuesta, avisoGym, onElegirGym, 
       )}
       {pick && pick !== SIN_GYM_ID && (
         <div className="rounded-2xl p-4" style={{ background: C.card, border: `1px solid ${C.line}` }}>
-          <div data-esfuerzo-ask>
-            <div style={{ fontSize: 15, fontWeight: 700, fontFamily: F.disp }}>{PREGUNTA_EMPUJE}</div>
-            <div style={{ fontSize: 12, color: C.dim, marginTop: 2 }}>Solo esta sesión. La próxima sigue con lo que de verdad hiciste.</div>
-            <div className="flex gap-2" role="radiogroup" aria-label="Esfuerzo de hoy" style={{ marginTop: 8 }}>
-              {[[true, OPCION_SI], [false, OPCION_NORMAL]].map(([val, t]) => (
-                <button key={t} type="button" role="radio" aria-checked={empujeHoy === val} onClick={() => setEmpujeHoy(val)} className="rounded-xl font-bold" style={{ flex: 1, minHeight: 44, background: empujeHoy === val ? C.card2 : "transparent", border: `1.5px solid ${empujeHoy === val ? C.acc : C.line}`, color: empujeHoy === val ? C.acc : C.txt }}>{t}</button>
-              ))}
-            </div>
-          </div>
-          <div style={{ fontSize: 12, color: C.dim, marginTop: 8 }}>Si algo molesta, cambia solo ese ejercicio. Sin carga en la columna.</div>
-          <button disabled={!listo} onClick={() => onStart(pick, null, null, empujeHoy === true)} className="w-full rounded-xl mt-3 font-bold" style={{ minHeight: 52, background: GRAD, color: C.accText, fontSize: 17, opacity: listo ? 1 : 0.4 }}>
+          <div style={{ fontSize: 12, color: C.dim }}>Si algo molesta, cambia solo ese ejercicio. Sin carga en la columna.</div>
+          <button disabled={!listo} onClick={() => onStart(pick)} className="w-full rounded-xl mt-3 font-bold" style={{ minHeight: 52, background: GRAD, color: C.accText, fontSize: 17, opacity: listo ? 1 : 0.4 }}>
             Empezar {DAYS[pick].name}
           </button>
         </div>
@@ -2611,7 +2601,7 @@ const DolorGrid = ({ value, onPick }) => {
   );
 };
 
-const AjustesHoja = ({ open, anchor, onClose, dayId, energy, onEnergy, hombro, onHombro, gym, gyms, onGym, pausa, empuje, onEmpuje, sinGym }) => {
+const AjustesHoja = ({ open, anchor, onClose, dayId, energy, onEnergy, hombro, onHombro, gym, gyms, onGym, pausa, sinGym }) => {
   if (!open || typeof document === "undefined") return null;
   const esHombro = !!HOMBRO_DIAS[dayId];
   const molestiaOn = !!(hombro && (hombro.dolor || hombro.molestia));
@@ -2659,14 +2649,6 @@ const AjustesHoja = ({ open, anchor, onClose, dayId, energy, onEnergy, hombro, o
           <>
             <div data-modo-head style={{ fontSize: 14, fontWeight: 700, color: C.txt, lineHeight: 1.35, marginTop: 14 }}>Una sola rutina</div>
             <div style={{ fontSize: 12, color: C.dim, marginTop: 4 }}>Si algo molesta, cambia solo ese ejercicio.</div>
-            <div data-esfuerzo-panel style={{ marginTop: 12 }}>
-              <div style={{ fontSize: 14, fontWeight: 700, color: C.txt }}>{PREGUNTA_EMPUJE}</div>
-              <div className="flex gap-2" role="radiogroup" aria-label="Esfuerzo de hoy" style={{ marginTop: 6 }}>
-                {[[true, OPCION_SI], [false, OPCION_NORMAL]].map(([val, t]) => (
-                  <button key={t} type="button" role="radio" aria-checked={!!empuje === val} onClick={() => onEmpuje && onEmpuje(val)} style={{ ...chipGym(!!empuje === val), flex: 1 }}>{t}</button>
-                ))}
-              </div>
-            </div>
             <div style={{ marginTop: 12 }}><PausaAviso pausa={pausa} /></div>
           </>
         )}
@@ -2693,7 +2675,7 @@ const Session = ({ hombro, dolorInicio, dayId, hist, planHist, energy, logs, set
   const sin = esSinGym(dayId);
   const day = useMemo(() => sessionDayFull(dayId, energy, hombro), [dayId, energy, hombro]); // eslint-disable-line
   const legado = isModo(energy);
-  const extra = useMemo(() => planInfo(energy, pausa, empuje, day), [energy, pausa, empuje, day]);
+  const extra = useMemo(() => planInfo(energy, pausa, hist, dayId, day, empuje), [energy, pausa, hist, dayId, day, empuje]);
   const mode = sin ? "hold" : (!legado ? "grow" : (pauseMode === "long" ? "recal" : energy === "mala" || energy === "baja" || energy === "relajado" || pauseMode === "short" ? "hold" : "grow"));
   const viewHist = legado ? (ret && ret.active ? hist : (planHist || hist)) : hist;
   const enOtro = !sin && !!(gym && gym.id && gym.id !== HABITUAL_ID);
@@ -2799,7 +2781,7 @@ const Session = ({ hombro, dolorInicio, dayId, hist, planHist, energy, logs, set
   return (
     <div className="px-4 pb-4 flex flex-col gap-2" style={{ maxWidth: 480, margin: "0 auto" }}>
       {shell ? createPortal(head, shell) : head}
-      <AjustesHoja open={ajustes} anchor={ancla} onClose={() => setAjustes(false)} dayId={dayId} energy={energy} onEnergy={onEnergy} hombro={hombro} onHombro={onHombro} gym={gymDeCarta} gyms={sin ? [] : gyms} onGym={sin ? null : onGym} pausa={sin ? null : pausa} empuje={empuje} onEmpuje={onEmpuje} sinGym={sin} />
+      <AjustesHoja open={ajustes} anchor={ancla} onClose={() => setAjustes(false)} dayId={dayId} energy={energy} onEnergy={onEnergy} hombro={hombro} onHombro={onHombro} gym={gymDeCarta} gyms={sin ? [] : gyms} onGym={sin ? null : onGym} pausa={sin ? null : pausa} sinGym={sin} />
       <div ref={spacerRef} className="sess-head-spacer" aria-hidden="true" />
       {!sin && <PausaAviso pausa={pausa} />}
       {day.secs.map((sec, si) => (
@@ -2861,7 +2843,7 @@ const Done = (props) => {
   const sin = esSinGym(dayId);
   const day = useMemo(() => sessionDayFull(dayId, energy, hombro), [dayId, energy, hombro]); // eslint-disable-line
   const legado = isModo(energy);
-  const extra = planInfo(energy, pausa, empuje, day);
+  const extra = planInfo(energy, pausa, hist, dayId, day, empuje);
   const [writingId, setWritingId] = useState("");
   const doneMode = sin ? "hold" : (!legado ? "grow" : (pauseMode === "long" ? "recal" : energy === "mala" || energy === "baja" || energy === "relajado" || pauseMode === "short" ? "hold" : "grow"));
   const viewHistD = sin || !legado ? hist : (ret && ret.active ? hist : (planHist || hist));
@@ -2915,6 +2897,7 @@ const Done = (props) => {
   const [winsFijos, setWinsFijos] = useState(null);
   const [animo, setAnimo] = useState(null);
   const [animoOff, setAnimoOff] = useState(false);
+  const [empujeCierre, setEmpujeCierre] = useState(null);
   const savedRef = useRef(null);
   const tzDone = deviceTimeZone();
   const [cuando, setCuando] = useState(() => localInputValue(new Date(), tzDone));
@@ -2942,7 +2925,7 @@ const Done = (props) => {
   const prs = doneRows.filter((r) => r.pr);
   const buildSession = () => {
     const sello = selloDe(cuando, new Date(), tzDone);
-    const base = { date: sello.date, savedAt: sello.savedAt, day: dayId, ...(energy ? { energy } : {}), ...(rutina ? { rutina } : {}), ...(empuje ? { empuje: true } : {}), ...(marcaPausa(pausa) ? { pausa: marcaPausa(pausa) } : {}), ...(hombro ? { hombro } : {}), logs, note: sessionNote, wins, ...(Array.isArray(sessionAdj) && sessionAdj.length ? { adjuntos: sessionAdj } : {}), ...(isAnimo(animo) ? { animo } : {}) };
+    const base = { date: sello.date, savedAt: sello.savedAt, day: dayId, ...(energy ? { energy } : {}), ...(rutina ? { rutina } : {}), ...(empujeCierre === true ? { empuje: true } : {}), ...(marcaPausa(pausa) ? { pausa: marcaPausa(pausa) } : {}), ...(hombro ? { hombro } : {}), logs, note: sessionNote, wins, ...(Array.isArray(sessionAdj) && sessionAdj.length ? { adjuntos: sessionAdj } : {}), ...(isAnimo(animo) ? { animo } : {}) };
     if (sin) return { ...base, sinGym: true, day: SIN_GYM_ID };
     return sellarSesion(base, gym && gym.id);
   };
@@ -3025,6 +3008,17 @@ const Done = (props) => {
             setCuando(v);
             if (!fechaTrack.current) { fechaTrack.current = true; track("fecha_elegida", { ambito: "gym" }); }
           }} />
+        </div>
+      )}
+      {!sin && status !== "ok" && status !== "copia" && (
+        <div data-esfuerzo-cierre className="rounded-2xl p-4" style={{ background: C.card, border: `1px solid ${C.line}` }}>
+          <div style={{ fontSize: 15, fontWeight: 700, fontFamily: F.disp }}>{PREGUNTA_EMPUJE}</div>
+          <div style={{ fontSize: 12, color: C.dim, marginTop: 2 }}>Si hoy pudiste dar más, la próxima de este día sube un poquito. Si no, sigue normal.</div>
+          <div className="flex gap-2" role="radiogroup" aria-label="Esfuerzo al cerrar" style={{ marginTop: 8 }}>
+            {[[true, OPCION_SI], [false, OPCION_NORMAL]].map(([val, t]) => (
+              <button key={t} type="button" role="radio" aria-checked={empujeCierre === val} onClick={() => setEmpujeCierre(val)} className="rounded-xl font-bold" style={{ flex: 1, minHeight: 44, background: empujeCierre === val ? C.card2 : "transparent", border: `1.5px solid ${empujeCierre === val ? C.acc : C.line}`, color: empujeCierre === val ? C.acc : C.txt }}>{t}</button>
+            ))}
+          </div>
         </div>
       )}
       <div className="flex flex-col gap-2">
@@ -3725,7 +3719,7 @@ export default function App() {
   const [logs, setLogs] = useState({});
   const [pauseMode, setPauseMode] = useState(null);
   const [units, setUnitsRaw] = useState({});
-  const [gyms, setGyms] = useState(() => [asegurarGyms([], [])[0]]);
+  const [gyms, setGyms] = useState(() => asegurarGyms([], []));
   const [catalogo, setCatalogo] = useState({});
   const [gymSel, setGymSel] = useState(HABITUAL_ID);
   const [gymSesion, setGymSesion] = useState(HABITUAL_ID);
@@ -3957,7 +3951,7 @@ export default function App() {
     const shown = resolveReturn(hist, todayK, regresoUi);
     const legado = isModo(e);
     setPauseMode(legado ? (rawRet.active || shown.active ? null : (ds > 21 ? "long" : ds > 7 ? "short" : null)) : null);
-    setEmpuje(!!quiereEmpuje);
+    setEmpuje(false);
     setRutina(legado ? "" : RUTINA_ID);
     draftCerrado.current = false;
     startedAtRef.current = Date.now();
@@ -4012,7 +4006,7 @@ export default function App() {
     const mode = sin ? "hold" : (!legado ? "grow" : (pauseMode === "long" ? "recal" : energy === "mala" || energy === "baja" || energy === "relajado" || pauseMode === "short" ? "hold" : "grow"));
     const viewHist = legado ? (ret && ret.active ? hist : (planHist || hist)) : hist;
     const gymPlan = sin ? null : gymActivo;
-    const extra = planInfo(energy, pausa, empuje, day);
+    const extra = planInfo(energy, pausa, hist, dayId, day, empuje);
     return day.ex.reduce((sum, raw) => {
       const ex = enNavy(raw, gymPlan);
       const l = norm(logs[ex.id]);

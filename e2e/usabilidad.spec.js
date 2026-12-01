@@ -80,7 +80,6 @@ async function openGym(page) {
   await page.goto("/");
   await page.locator("[data-tab='pesas']").click();
   await page.getByRole("button", { name: /Push/ }).click();
-  await page.locator("[data-esfuerzo-ask]").getByRole("radio", { name: "Hoy normal" }).click();
   await page.getByRole("button", { name: "Empezar Push" }).click();
   await expect(page.locator(".sess-head")).toBeVisible();
 }
@@ -380,11 +379,11 @@ const ESCALA = [
 test("una rutina: texto, input y scroll en A, B y C", async ({ page }) => {
   test.setTimeout(180000);
   for (const dia of ESCALA) {
-    for (const empuje of [false, true]) {
         await page.goto("/");
         await page.locator("[data-tab='pesas']").click();
+        await expect(page.locator("[data-gym-id='gym-technogym']")).toContainText("Navy");
         await page.getByRole("button", { name: dia.re }).click();
-        await page.locator("[data-esfuerzo-ask]").getByRole("radio", { name: empuje ? "Sí" : "Hoy normal" }).click();
+        await expect(page.locator("[data-esfuerzo-ask]")).toHaveCount(0);
         await expect(page.locator("[data-hombro-ask]")).toHaveCount(0);
         await expect(page.locator("[data-molestia-ask]")).toHaveCount(0);
         await page.getByRole("button", { name: "Empezar " + dia.nombre }).click();
@@ -395,7 +394,8 @@ test("una rutina: texto, input y scroll en A, B y C", async ({ page }) => {
         await expect(head).toContainText("Una sola rutina");
         await expect(head).not.toContainText("min");
         await expect(page.locator("[data-molestia-panel]")).toHaveCount(0);
-        await expect(page.locator("[data-esfuerzo-panel]")).toBeVisible();
+        await expect(page.locator("[data-esfuerzo-panel]")).toHaveCount(0);
+        await expect(page.locator("[data-esfuerzo-cierre]")).toHaveCount(0);
         await expect(page.locator(".sess-chips")).toHaveCount(0);
         const fits = await head.evaluate((el) => el.scrollWidth <= el.parentElement.clientWidth + 2);
         expect(fits, dia.nombre).toBe(true);
@@ -433,7 +433,6 @@ test("una rutina: texto, input y scroll en A, B y C", async ({ page }) => {
           requestAnimationFrame(() => resolve(performance.now() - t0));
         }));
         expect(lag).toBeLessThan(250);
-    }
   }
 });
 
@@ -534,7 +533,6 @@ test("multigym: selector, sugerencia editable y gym cercano con confirmación", 
   expect(navyGuardado.incremento).toBe(5);
 
   await page.getByRole("button", { name: /Push/ }).click();
-  await page.locator("[data-esfuerzo-ask]").getByRole("radio", { name: "Hoy normal" }).click();
   await page.getByRole("button", { name: "Empezar Push" }).click();
   await expect(page.locator(".sess-head")).toBeVisible();
   await expect(page.locator("[data-reloj-corriendo='1']")).toHaveCount(0);
@@ -554,15 +552,14 @@ test("multigym: selector, sugerencia editable y gym cercano con confirmación", 
   await expect(hoja.locator("[data-gym-id='gym-technogym']")).toHaveAttribute("aria-checked", "true");
   await expect(hoja.locator("[data-modo-head]")).toContainText("Una sola rutina");
   await expect(hoja.locator("[data-molestia-panel]")).toHaveCount(0);
-  await expect(hoja.locator("[data-esfuerzo-panel]")).toBeVisible();
+  await expect(hoja.locator("[data-esfuerzo-cierre]")).toHaveCount(0);
   const gearBox = await gear.boundingBox();
   const panelBox = await hoja.boundingBox();
   expect(panelBox.y).toBeGreaterThan(gearBox.y);
   expect(panelBox.y).toBeLessThan(gearBox.y + gearBox.height + 24);
   const vw = page.viewportSize().width;
   expect(Math.abs(panelBox.x + panelBox.width / 2 - vw / 2)).toBeLessThan(16);
-  const pregunta = hoja.getByText("¿Hoy quieres empujarle un poco más?");
-  expect((await pregunta.boundingBox()).y).toBeLessThan((await hoja.getByRole("radio", { name: "Hoy normal" }).boundingBox()).y);
+  await expect(hoja.getByText("¿Hoy quieres empujarle un poco más?")).toHaveCount(0);
   await expect(hoja).toContainText("Tus marcas siguen guardadas");
   if (info.project.name.startsWith("iphone-14-light")) await page.screenshot({ path: "/opt/cursor/artifacts/ajustes-panel-claro.png" });
   if (info.project.name.startsWith("iphone-se-dark")) await page.screenshot({ path: "/opt/cursor/artifacts/ajustes-panel-oscuro.png" });
@@ -656,7 +653,6 @@ test("multigym: selector, sugerencia editable y gym cercano con confirmación", 
 
   await page.locator(".sess-head").getByRole("button").first().click();
   await page.getByRole("button", { name: /Legs/ }).click();
-  await page.locator("[data-esfuerzo-ask]").getByRole("radio", { name: "Hoy normal" }).click();
   await expect(page.locator("[data-dolor-inicio]")).toHaveCount(0);
   await page.getByRole("button", { name: "Empezar Legs + Core" }).click();
   const prensa = page.locator("[data-ex-id='c1']");
@@ -683,20 +679,17 @@ async function sinDesborde(page) {
   expect(bad).toEqual([]);
 }
 
-test("320 y gym: la pregunta de esfuerzo cabe y nada se sale", async ({ page }) => {
+test("320 y gym: Navy se ve y se entra directo a la rutina", async ({ page }) => {
   await page.goto("/");
   await page.locator("[data-tab='pesas']").click();
-  await page.getByRole("button", { name: /Push/ }).click();
-  const grupo = page.getByRole("radiogroup", { name: "Esfuerzo de hoy" });
-  const radios = grupo.getByRole("radio");
-  await expect(radios).toHaveCount(2);
-  const caben = await radios.evaluateAll((els) => els.every((el) => {
-    const r = el.getBoundingClientRect();
-    return el.scrollWidth <= el.clientWidth + 2 && r.right <= document.documentElement.clientWidth + 2 && r.left >= -1;
-  }));
-  expect(caben).toBe(true);
+  const navy = page.locator("[data-gym-id='gym-technogym']");
+  await expect(navy).toBeVisible();
+  await expect(navy).toContainText("Navy");
+  await navy.click();
+  await expect(navy).toHaveAttribute("aria-checked", "true");
   await sinDesborde(page);
-  await radios.nth(1).click();
+  await page.getByRole("button", { name: /Push/ }).click();
+  await expect(page.locator("[data-esfuerzo-ask]")).toHaveCount(0);
   await expect(page.locator("[data-hombro-ask]")).toHaveCount(0);
   await page.getByRole("button", { name: "Empezar Push" }).click();
   await expect(page.locator(".sess-head")).toBeVisible();
@@ -753,7 +746,6 @@ test("día C en Navy: la sesión pasada es la de ese gym, no la de EW", async ({
   await page.locator("[data-tab='pesas']").click();
   await expect(page.locator("[data-gym-id='gym-technogym']")).toHaveAttribute("aria-checked", "true");
   await page.getByRole("button", { name: /Legs/ }).click();
-  await page.locator("[data-esfuerzo-ask]").getByRole("radio", { name: "Hoy normal" }).click();
   await expect(page.locator("[data-dolor-inicio]")).toHaveCount(0);
   await page.getByRole("button", { name: "Empezar Legs + Core" }).click();
   await expect(page.locator(".sess-head")).toBeVisible();
@@ -892,7 +884,6 @@ test("día A en Navy: press en polea y rompecocos como total", async ({ page }, 
   await page.goto("/");
   await page.locator("[data-tab='pesas']").click();
   await page.getByRole("button", { name: /Push/ }).click();
-  await page.locator("[data-esfuerzo-ask]").getByRole("radio", { name: "Hoy normal" }).click();
   await page.getByRole("button", { name: "Empezar Push" }).click();
   await expect(page.locator(".sess-head")).toBeVisible();
 
@@ -1002,7 +993,6 @@ test("día A del 6 nov sin gymId sigue siendo la referencia en Navy", async ({ p
   await page.goto("/");
   await page.locator("[data-tab='pesas']").click();
   await page.getByRole("button", { name: /Push/ }).click();
-  await page.locator("[data-esfuerzo-ask]").getByRole("radio", { name: "Hoy normal" }).click();
   await page.getByRole("button", { name: "Empezar Push" }).click();
   const a1 = page.locator("[data-ex-id='a1']");
   const abrir = a1.getByRole("button", { name: "Abrir ejercicio" });
@@ -1059,7 +1049,6 @@ test("b5 en Navy es chin-up con banda, sin campo de peso", async ({ page }, info
   await page.goto("/");
   await page.locator("[data-tab='pesas']").click();
   await page.getByRole("button", { name: /Pull/ }).click();
-  await page.locator("[data-esfuerzo-ask]").getByRole("radio", { name: "Hoy normal" }).click();
   await page.getByRole("button", { name: "Empezar Pull" }).click();
   const card = page.locator("[data-ex-id='b5']");
   await card.scrollIntoViewIfNeeded();
@@ -1191,23 +1180,41 @@ test("la vista previa de una foto se cierra con X, fuera y Escape", async ({ pag
   await expect(page.locator("textarea.note-field:focus")).toHaveValue("sigue la nota");
 });
 
-test("la pregunta de esfuerzo cabe entera en el iPhone", async ({ page }, info) => {
+test("la pregunta de esfuerzo cabe al cerrar, en el iPhone", async ({ page }, info) => {
   await page.addInitScript(() => {
-    const gyms = [{ id: "habitual", nombre: "EW", unidad: "lb" }, { id: "gym-technogym", nombre: "Navy", unidad: "kg" }];
+    const gyms = [{ id: "habitual", nombre: "EW", unidad: "lb" }];
     localStorage.setItem("trk_gymu_gyms_v1", JSON.stringify(gyms));
-    localStorage.setItem("trk_gymu_gym_sel_v1", JSON.stringify("gym-technogym"));
+    localStorage.setItem("trk_gymu_gym_sel_v1", JSON.stringify("habitual"));
   });
   await page.goto("/");
   await page.locator("[data-tab='pesas']").click();
+  const navy = page.locator("[data-gym-id='gym-technogym']");
+  await expect(navy).toBeVisible();
+  await expect(navy).toContainText("Navy");
+  await navy.click();
+  await expect(navy).toHaveAttribute("aria-checked", "true");
   await page.getByRole("button", { name: /Pull/ }).click();
-  const grupo = page.getByRole("radiogroup", { name: "Esfuerzo de hoy" });
+  await expect(page.locator("[data-esfuerzo-ask]")).toHaveCount(0);
+  await page.getByRole("button", { name: "Empezar Pull" }).click();
+  await page.locator("[data-serie-check]").first().click();
+  await page.getByRole("button", { name: "Terminar sesión" }).click();
+  const grupo = page.locator("[data-esfuerzo-cierre]");
+  await expect(grupo).toBeVisible();
+  await expect(grupo).toContainText("empujarle");
   const nombres = await grupo.getByRole("radio").evaluateAll((els) => els.map((el) => (el.textContent || "").trim()));
   expect(nombres).toEqual(["Sí", "Hoy normal"]);
   const cabe = await grupo.getByRole("radio").evaluateAll((els) => els.every((el) => el.scrollWidth <= el.clientWidth + 2));
   expect(cabe).toBe(true);
   if (info.project.name === "iphone-se-light-chromium") await grupo.screenshot({ path: "/opt/cursor/artifacts/esfuerzo-se-claro.png" });
   if (info.project.name === "iphone-se-dark-webkit") await grupo.screenshot({ path: "/opt/cursor/artifacts/esfuerzo-se-oscuro.png" });
-  await grupo.getByRole("radio", { name: "Hoy normal" }).click();
+  await grupo.getByRole("radio", { name: "Sí" }).click();
+  await page.locator("[data-guardar-sesion]").click();
+  await expect(page.getByLabel("Guardado")).toBeVisible();
+  const guardado = await page.evaluate(() => JSON.parse(localStorage.getItem("trk_gymu_history_v1") || "[]"));
+  expect(guardado[guardado.length - 1].empuje).toBe(true);
+  expect(guardado[guardado.length - 1].day).toBe("B");
+  await page.getByRole("button", { name: "Volver al inicio" }).click();
+  await page.getByRole("button", { name: /Pull/ }).click();
   await page.getByRole("button", { name: "Empezar Pull" }).click();
   const b5 = page.locator("[data-ex-id='b5']");
   await b5.scrollIntoViewIfNeeded();

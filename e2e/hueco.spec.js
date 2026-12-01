@@ -102,7 +102,6 @@ test("el viewport corto no deja hueco si la nota no está abierta, y al cerrarla
 
   await page.locator("[data-tab='pesas']").click();
   await page.getByRole("button", { name: /Push/ }).click();
-  await page.locator("[data-esfuerzo-ask]").getByRole("radio", { name: "Hoy normal" }).click();
   await page.getByRole("button", { name: "Empezar Push" }).click();
   await page.getByRole("button", { name: "Más de la sesión" }).click();
   const nota = page.locator("textarea.note-field").last();
@@ -154,7 +153,6 @@ test("home, gym y running: último control junto a la barra, escribible y sin so
     await nombre.fill("Casa");
     await expect(nombre).toHaveValue("Casa");
   }
-  await page.locator("[data-esfuerzo-ask]").getByRole("radio", { name: "Hoy normal" }).click();
   await page.getByRole("button", { name: "Empezar Push" }).click();
   await expect(page.locator(".sess-head")).toBeVisible();
   const peso = page.locator("[data-set-input='peso']").first();
