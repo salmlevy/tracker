@@ -11,13 +11,28 @@ function overlap(a, b) {
   return x > 2 && y > 2;
 }
 
+async function mostrar(card) {
+  await card.evaluate((node) => {
+    const sc = node.closest(".app-scroll") || document.querySelector(".app-scroll");
+    const head = document.querySelector(".sess-head");
+    const bajo = head ? head.getBoundingClientRect().bottom : 0;
+    if (!sc) return;
+    const r = node.getBoundingClientRect();
+    sc.scrollTop += r.top - bajo - 8;
+  });
+}
+
+async function abrirTarjeta(card) {
+  await mostrar(card);
+  const abrir = card.getByRole("button", { name: "Abrir ejercicio" });
+  if (await abrir.count()) await abrir.click();
+}
+
 async function abrirPush(page) {
   await page.goto("/");
   await page.locator("[data-tab='pesas']").click();
   await page.getByRole("button", { name: /Push/ }).click();
-  await page.getByRole("radio", { name: /Normal/ }).click();
-  const ask = page.locator("[data-hombro-ask]");
-  if (await ask.count()) await ask.getByRole("radio", { name: "No", exact: true }).click();
+  await page.locator("[data-esfuerzo-ask]").getByRole("radio", { name: "Hoy normal" }).click();
   await page.getByRole("button", { name: "Empezar Push" }).click();
   await expect(page.locator(".sess-head")).toBeVisible();
 }
@@ -43,32 +58,42 @@ test("cada ejercicio muestra la nota sin abrir Más, y no pide máquina", async 
   const cerrada = page.locator("[data-ex-id][data-abierto='0']").first();
   const idCerrada = await cerrada.getAttribute("data-ex-id");
   await expect(cerrada.locator("textarea.note-field")).toHaveCount(0);
-  await cerrada.getByRole("button", { name: "Abrir ejercicio" }).click();
+  await abrirTarjeta(cerrada);
   const recien = page.locator(`[data-ex-id='${idCerrada}']`);
   await expect(recien.locator("textarea.note-field")).toBeVisible();
   await expect(recien.locator("[data-mas]")).toHaveCount(0);
   const a = cards.first();
   const b = cards.nth(1);
   if (await a.locator("textarea.note-field").count() === 0) {
-    await a.getByRole("button", { name: "Abrir ejercicio" }).click();
+    await abrirTarjeta(a);
   }
   await a.locator("textarea.note-field").fill("nota del primero");
   await a.locator("textarea.note-field").blur();
-  await b.getByRole("button", { name: "Abrir ejercicio" }).click();
+  await abrirTarjeta(b);
   await expect(a).toHaveAttribute("data-abierto", "0");
   await b.locator("textarea.note-field").fill("nota del segundo");
   await b.locator("textarea.note-field").blur();
-  await a.getByRole("button", { name: "Abrir ejercicio" }).click();
+  await abrirTarjeta(a);
   await expect(a.locator("textarea.note-field")).toHaveValue("nota del primero");
-  await b.getByRole("button", { name: "Abrir ejercicio" }).click();
+  await abrirTarjeta(b);
   await expect(b.locator("textarea.note-field")).toHaveValue("nota del segundo");
-  await a.getByRole("button", { name: "Abrir ejercicio" }).click();
+  await abrirTarjeta(a);
   await a.locator("textarea.note-field").fill("Máquina: poleas altas");
   await a.locator("textarea.note-field").blur();
   await expect(a.locator("[data-maquina-linea]")).toHaveText("en poleas altas");
-  await b.getByRole("button", { name: "Abrir ejercicio" }).click();
+  await abrirTarjeta(b);
   await expect(b.locator("[data-maquina-linea]")).toHaveCount(0);
-  await a.getByRole("button", { name: "Abrir ejercicio" }).click();
+  await abrirTarjeta(a);
+  await a.locator("textarea.note-field").evaluate((el) => {
+    const sc = el.closest(".app-scroll");
+    const tabs = document.querySelector(".app-tabs").getBoundingClientRect();
+    const head = document.querySelector(".sess-head");
+    const top = head ? head.getBoundingClientRect().bottom : 0;
+    const r = el.getBoundingClientRect();
+    if (r.bottom > tabs.top - 8) sc.scrollTop += r.bottom - (tabs.top - 12);
+    const r2 = el.getBoundingClientRect();
+    if (r2.top < top + 4) sc.scrollTop -= (top + 8) - r2.top;
+  });
   const nota = await a.locator("textarea.note-field").boundingBox();
   const mic = await a.getByRole("button", { name: "Dictar nota" }).boundingBox();
   const tabs = await page.locator(".app-tabs").boundingBox();
@@ -123,12 +148,12 @@ test("el dictado emulado escribe en esa nota; un permiso denegado no finge éxit
   const b = page.locator("[data-ex-id]").nth(1);
   await page.evaluate(() => { window.__dicSaid = "banco plano"; });
   if (await a.locator("textarea.note-field").count() === 0) {
-    await a.getByRole("button", { name: "Abrir ejercicio" }).click();
+    await abrirTarjeta(a);
   }
   await a.getByRole("button", { name: "Dictar nota" }).click();
   await expect(a.locator("textarea.note-field")).toHaveValue("banco plano");
   await expect(a.locator("[data-maquina-linea]")).toHaveCount(0);
-  await b.getByRole("button", { name: "Abrir ejercicio" }).click();
+  await abrirTarjeta(b);
   await expect(b.locator("textarea.note-field")).toHaveValue("");
 
   await page.evaluate(() => { window.__dicSaid = ""; window.__dics.forEach(() => {}); });
@@ -140,7 +165,7 @@ test("el dictado emulado escribe en esa nota; un permiso denegado no finge éxit
   await b.getByRole("button", { name: "Dictar nota" }).click();
   await expect(b.getByText("El micrófono está bloqueado")).toBeVisible();
   await expect(b.locator("textarea.note-field")).toHaveValue("");
-  await a.getByRole("button", { name: "Abrir ejercicio" }).click();
+  await abrirTarjeta(a);
   await expect(a.locator("textarea.note-field")).toHaveValue("banco plano");
 });
 
