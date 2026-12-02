@@ -6,6 +6,7 @@ import { MODOS, MODO_INFO, isModo, capSets } from "./modo.js";
 import { diaDeSesion } from "./escala.js";
 import { RUTINA_ID, diaUnico, minutosDe } from "./rutina.js";
 import { OPCION_NORMAL, OPCION_SI, PREGUNTA_EMPUJE, aplicarEmpuje, empujePendiente } from "./esfuerzo.js";
+import { extrasDelDia, logsDeCierre } from "./extras.js";
 import { aplicarPausa, estadoPausa, histParaProgresion, marcaPausa } from "./pausa.js";
 import { activeType, afterCompleteOpenIds, altPrevSets, applyVuelta, cuesFor, firstPendingExId, fmtClock, isKeyboardChromeOpen, keyboardInsetPx, lastOptFor, nextSessionExId, noteFixedBox, optLabel, padPlan, referenciaHref, resolveOpt, sessionExIds, shouldDockNote, stopVuelta, viewEx, vueltaHeldSec, youtubeHref } from "./exTools.js";
 import { DAYS, ORDER } from "./dias.js";
@@ -2898,6 +2899,8 @@ const Done = (props) => {
   const [animo, setAnimo] = useState(null);
   const [animoOff, setAnimoOff] = useState(false);
   const [empujeCierre, setEmpujeCierre] = useState(null);
+  const [abiertosExtra, setAbiertosExtra] = useState({});
+  const propuestos = useMemo(() => (sin ? [] : extrasDelDia(dayId)), [sin, dayId]);
   const savedRef = useRef(null);
   const tzDone = deviceTimeZone();
   const [cuando, setCuando] = useState(() => localInputValue(new Date(), tzDone));
@@ -2923,17 +2926,18 @@ const Done = (props) => {
   const wins = winsFijos || winsVivos;
   const beats = doneRows.filter((r) => r.beat).length;
   const prs = doneRows.filter((r) => r.pr);
-  const buildSession = () => {
+  const buildSession = (empujeValor) => {
     const sello = selloDe(cuando, new Date(), tzDone);
-    const base = { date: sello.date, savedAt: sello.savedAt, day: dayId, ...(energy ? { energy } : {}), ...(rutina ? { rutina } : {}), ...(empujeCierre === true ? { empuje: true } : {}), ...(marcaPausa(pausa) ? { pausa: marcaPausa(pausa) } : {}), ...(hombro ? { hombro } : {}), logs, note: sessionNote, wins, ...(Array.isArray(sessionAdj) && sessionAdj.length ? { adjuntos: sessionAdj } : {}), ...(isAnimo(animo) ? { animo } : {}) };
+    const marca = empujeValor === undefined ? empujeCierre === true : empujeValor === true;
+    const base = { date: sello.date, savedAt: sello.savedAt, day: dayId, ...(energy ? { energy } : {}), ...(rutina ? { rutina } : {}), ...(marca ? { empuje: true } : {}), ...(marcaPausa(pausa) ? { pausa: marcaPausa(pausa) } : {}), ...(hombro ? { hombro } : {}), logs: logsDeCierre(logs, dayId, marca), note: sessionNote, wins, ...(Array.isArray(sessionAdj) && sessionAdj.length ? { adjuntos: sessionAdj } : {}), ...(isAnimo(animo) ? { animo } : {}) };
     if (sin) return { ...base, sinGym: true, day: SIN_GYM_ID };
     return sellarSesion(base, gym && gym.id);
   };
-  const save = async () => {
+  const save = async (empujeValor) => {
     if (guardando.current || status === "ok" || status === "copia") return;
     guardando.current = true;
     setStatus("saving");
-    const sesion = buildSession();
+    const sesion = buildSession(empujeValor);
     const firma = firmaLogs(sesion.logs);
     const repetida = !!(firma && hist.some((s) => s && s.day === sesion.day && firmaLogs(s.logs) === firma));
     if (repetida) {
@@ -3013,17 +3017,39 @@ const Done = (props) => {
       {!sin && status !== "ok" && status !== "copia" && (
         <div data-esfuerzo-cierre className="rounded-2xl p-4" style={{ background: C.card, border: `1px solid ${C.line}` }}>
           <div style={{ fontSize: 15, fontWeight: 700, fontFamily: F.disp }}>{PREGUNTA_EMPUJE}</div>
-          <div style={{ fontSize: 12, color: C.dim, marginTop: 2 }}>Si hoy pudiste dar más, la próxima de este día sube un poquito. Si no, sigue normal.</div>
+          <div style={{ fontSize: 12, color: C.dim, marginTop: 2 }}>Si dices que sí, salen dos ejercicios más de este día para hacerlos ahora. Si no, se guarda así.</div>
           <div className="flex gap-2" role="radiogroup" aria-label="Esfuerzo al cerrar" style={{ marginTop: 8 }}>
             {[[true, OPCION_SI], [false, OPCION_NORMAL]].map(([val, t]) => (
-              <button key={t} type="button" role="radio" aria-checked={empujeCierre === val} onClick={() => setEmpujeCierre(val)} className="rounded-xl font-bold" style={{ flex: 1, minHeight: 44, background: empujeCierre === val ? C.card2 : "transparent", border: `1.5px solid ${empujeCierre === val ? C.acc : C.line}`, color: empujeCierre === val ? C.acc : C.txt }}>{t}</button>
+              <button key={t} type="button" role="radio" aria-checked={empujeCierre === val} onClick={() => { setEmpujeCierre(val); if (val === false) save(false); }} className="rounded-xl font-bold" style={{ flex: 1, minHeight: 44, background: empujeCierre === val ? C.card2 : "transparent", border: `1.5px solid ${empujeCierre === val ? C.acc : C.line}`, color: empujeCierre === val ? C.acc : C.txt }}>{t}</button>
             ))}
           </div>
         </div>
       )}
+      {!sin && empujeCierre === true && status !== "ok" && status !== "copia" && (
+        <div data-extras className="flex flex-col gap-2">
+          <div className="rounded-2xl p-4" style={{ background: C.card, border: `1px solid ${C.line}` }}>
+            <div style={{ fontSize: 15, fontWeight: 700, fontFamily: F.disp }}>Dos ejercicios más</div>
+            <div style={{ fontSize: 12, color: C.dim, marginTop: 2, lineHeight: 1.35 }}>Del mismo día, con el peso que ya usas. Sin carga en la columna. Márcalos y guarda la sesión.</div>
+          </div>
+          {propuestos.map((raw) => {
+            const ex = enNavy(raw, gymPlan);
+            return (
+              <ExCard key={ex.id} ex={ex} dayId={dayId} hist={viewHistD} mode={doneMode} ret={retPlan} planExtra={{ ...extra, empuje: false }} gym={gymPlan} gyms={gymsPlan} catalogo={{}} sinEquipo={false}
+                viewU={(units && units[ex.id]) || ex.u}
+                setUnit={() => {}}
+                open={abiertosExtra[ex.id] !== false}
+                onToggle={() => setAbiertosExtra((o) => ({ ...o, [ex.id]: o[ex.id] === false }))}
+                onCollapse={() => {}}
+                log={norm(logs[ex.id])}
+                setLog={(l) => props.setLogs((prev) => ({ ...(prev || {}), [ex.id]: l }))}
+                fb={fb} onCambio={onCambio} onCambioDismiss={onCambioDismiss} onCambioText={onCambioText} />
+            );
+          })}
+        </div>
+      )}
       <div className="flex flex-col gap-2">
         {status !== "ok" && status !== "copia" && <button onClick={onBack} className="rounded-xl font-bold" style={{ minHeight: 48, background: C.card2, color: C.txt, border: `1px solid ${C.line}`, fontSize: 15 }}>← Volver a la sesión</button>}
-        {status !== "ok" && status !== "copia" && <button type="button" data-guardar-sesion disabled={status === "saving"} onClick={save} className="rounded-xl font-bold" style={{ minHeight: 52, background: GRAD, color: C.accText, fontSize: 17, opacity: status === "saving" ? 0.7 : 1 }}>{status === "saving" ? "Guardando…" : "Guardar sesión"}</button>}
+        {status !== "ok" && status !== "copia" && <button type="button" data-guardar-sesion disabled={status === "saving"} onClick={() => save()} className="rounded-xl font-bold" style={{ minHeight: 52, background: GRAD, color: C.accText, fontSize: 17, opacity: status === "saving" ? 0.7 : 1 }}>{status === "saving" ? "Guardando…" : "Guardar sesión"}</button>}
         {status === "copia" && <div data-aviso-copia style={{ textAlign: "center", fontSize: 13, lineHeight: "18px", color: C.mut }}>Ya estaba guardada.</div>}
         {status === "ok" && <div aria-label="Guardado" style={{ textAlign: "center", fontSize: 13, lineHeight: 1, color: C.dim }}>✓</div>}
         {status === "fail" && <Banner tone="err">No se pudo confirmar el guardado. La sesión sigue en este teléfono: vuelve a pulsar Guardar sesión.</Banner>}
@@ -4084,7 +4110,7 @@ export default function App() {
         {tab === "trote" && screen !== "loading" && <TroteTab trote={trote} setTrote={setTrote} hist={hist} prefSel={prefSlot} onPrefUsed={() => setPrefSlot(null)} regresoUi={regresoUi} onHideRun={hideRun} onShowRun={showRun} fb={fb} onCambio={onCambio} onCambioDismiss={onCambioDismiss} onCambioText={onCambioText} />}
         {tab === "pesas" && screen === "home" && <Home hombroReg={hombroReg} prefDay={prefDay} pausa={pausa} gyms={gyms} gymId={gymSel} propuesta={propuesta} avisoGym={avisoGym} onElegirGym={elegirGym} onCrearGym={(g) => { const next = guardarListaGyms([...(gyms || []), g]); if (next.some((x) => x.id === g.id)) elegirGym(g.id); }} onEditarGym={(g) => guardarListaGyms((gyms || []).map((x) => (x.id === g.id ? g : x)))} onConfirmarGym={confirmarGym} onDetectarGym={detectarGym} onUbicacionGym={guardarUbicacionGym} ongoing={dayId && doneSetsCount > 0 ? { dayId, count: doneSetsCount } : null} onResume={() => setScreen("session")} troteRef={trote} hist={hist} onStart={start} onStartSin={startSinGym} onDelete={delSession} onEditDate={editGymDate} onImport={(h, t) => { setHist(h); stSet(HKEY, h); const gNext = asegurarGyms(gyms, h); setGyms(gNext); stSet(GYM_KEY, gNext); if (t) { const ht = hydrateTroteFromNotas(t); setTroteRaw(ht); stSet("gymu_trote_v1", ht); } }} msg={homeMsg} fb={fb} onCambio={onCambio} onCambioDismiss={onCambioDismiss} onCambioText={onCambioText} />}
         {tab === "pesas" && screen === "session" && <Session hombro={hombro} dolorInicio={dolorInicio} dayId={dayId} hist={hist} planHist={planHist} energy={energy} logs={logs} setLogs={setLogs} pauseMode={pauseMode} units={units} setUnits={setUnits} gym={gymActivo} gyms={gyms} catalogo={catalogo} onEnergy={setEnergy} onHombro={setHombro} onGym={(id) => { setGymSesion(id); elegirGym(id); }} sessionNote={sessionNote} setSessionNote={commitSessionNote} sessionAdj={sessionAdj} setSessionAdj={setSessionAdj} ret={ret} pausa={pausa} empuje={empuje} onEmpuje={setEmpuje} onFinish={finishSession} onBack={() => setScreen("home")} fb={fb} onCambio={onCambio} onCambioDismiss={onCambioDismiss} onCambioText={onCambioText} inicio={startedAtRef.current} />}
-        {tab === "pesas" && screen === "done" && <Done volver={volver} hombro={hombro} dayId={dayId} hist={hist} planHist={planHist} energy={energy} empuje={empuje} pausa={pausa} rutina={rutina} logs={logs} pauseMode={pauseMode} sessionNote={sessionNote} setSessionNote={commitSessionNote} sessionAdj={sessionAdj} setSessionAdj={setSessionAdj} units={units} gym={gymActivo} gyms={gyms} onMaquinas={(ls) => {
+        {tab === "pesas" && screen === "done" && <Done volver={volver} hombro={hombro} dayId={dayId} hist={hist} planHist={planHist} energy={energy} empuje={empuje} pausa={pausa} rutina={rutina} logs={logs} setLogs={setLogs} pauseMode={pauseMode} sessionNote={sessionNote} setSessionNote={commitSessionNote} sessionAdj={sessionAdj} setSessionAdj={setSessionAdj} units={units} gym={gymActivo} gyms={gyms} onMaquinas={(ls) => {
           if (esSinGym(dayId)) return;
           if (!gymActivo || gymActivo.id === HABITUAL_ID) return;
           const unidades = {};

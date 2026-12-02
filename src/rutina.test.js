@@ -3,7 +3,7 @@ import { DAYS } from "./dias.js";
 import { MODOS, dayForModo } from "./modo.js";
 import { diaDeSesion } from "./escala.js";
 import { rehabEx } from "./hombro.js";
-import { previewSrc } from "./clips.js";
+import { CLIPS_CDN, previewSrc } from "./clips.js";
 import {
   MODOS_RETIRADOS, catalogoHistorial, diaUnico, esIsometrico, minutosDe, sesionLegible, tieneCargaAxial,
 } from "./rutina.js";
@@ -33,9 +33,17 @@ for (const id of ["A", "B", "C"]) {
   assert.ok(min.calentamiento >= 8 && min.calentamiento <= 10, id + " calentamiento " + min.calentamiento);
   assert.ok(min.trabajo >= 48 && min.trabajo <= 54, id + " trabajo " + min.trabajo);
   assert.ok(min.total >= 56 && min.total <= 64, id + " total " + min.total);
-  const src = previewSrc(day.ex.find((e) => e.id === "h4"), "main");
-  assert.equal(src, null, "el isométrico de pared no usa un gif de otro gesto");
+  day.ex.filter((e) => e.warm).forEach((e) => {
+    const src = previewSrc(e, "main");
+    const alt = previewSrc(e, "alt");
+    assert.ok(src && /\.gif/.test(src), e.id + " sin gif de calentamiento");
+    assert.ok(alt && alt !== src, e.id + " la variante queda sin gif");
+    assert.equal(/dumbbell-side-lying|cable-rear-delt-row-with-rope/.test(src), false, e.id);
+  });
 }
+assert.equal(previewSrc(diaUnico("A").ex.find((e) => e.id === "wA1"), "main"), CLIPS_CDN + "pectorals/isometric-chest-squeeze.gif");
+assert.equal(previewSrc(diaUnico("C").ex.find((e) => e.id === "wC1"), "main"), CLIPS_CDN + "glutes/low-glute-bridge-on-floor.gif");
+assert.equal(previewSrc(diaUnico("A").ex.find((e) => e.id === "h4"), "main"), "/previews/h4.gif");
 
 assert.equal(diaUnico("A").ex.some((e) => e.id === "a1"), true);
 assert.equal(diaUnico("A").ex.some((e) => e.id === "a2"), true);

@@ -12,8 +12,8 @@ function propio(texto) {
   return (texto || []).join("\n");
 }
 
-const SIN_GIF = new Set(["h2", "h4", "h5", "a12r"]);
-const SIN_GIF_ALT = new Set(["h4"]);
+const SIN_GIF = new Set(["h2", "h5", "a12r"]);
+const SIN_GIF_ALT = new Set();
 
 function checkEx(ex) {
   assert.ok(ex.alt && ex.alt.n, ex.id + " sin sustituto");
@@ -76,11 +76,12 @@ assert.notEqual(CLIPS.a13r, CLIPS.h4);
 assert.ok(CLIPS.h3);
 assert.ok(CLIPS["h3~alt"]);
 assert.equal(CLIPS.h2, undefined);
-assert.equal(CLIPS.h4, undefined);
+assert.equal(CLIPS.h4, "/previews/h4.gif");
+assert.equal(CLIPS["h4~alt"], "/previews/h4-alt.gif");
 assert.equal(CLIPS.h5, undefined);
 assert.equal(CLIPS.a12r, undefined);
-assert.equal(previewSrc({ id: "h4" }, "main"), null);
-assert.equal(previewSrc({ id: "h4", alt: { n: "polea" } }, "alt"), null);
+assert.equal(previewSrc({ id: "h4" }, "main"), "/previews/h4.gif");
+assert.equal(previewSrc({ id: "h4", alt: { n: "polea" } }, "alt"), "/previews/h4-alt.gif");
 assert.equal(previewSrc({ id: "h5" }, "main"), null);
 assert.ok(CLIPS["h5~alt"].includes("band-standing-rear-delt-row"));
 assert.ok(CLIPS["a12r~alt"].includes("band-standing-rear-delt-row"));

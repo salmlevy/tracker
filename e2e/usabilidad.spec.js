@@ -280,8 +280,9 @@ test("relajado día A: principales sin duplicados, reloj parado y dolor antes de
 
   const h4 = page.locator("[data-ex-id='h4']");
   await h4.getByRole("button", { name: "Técnica y notas" }).click();
-  await expect(h4.locator("[data-gif-mini]")).toHaveCount(0);
-  await expect(h4.locator("img")).toHaveCount(0);
+  const h4Gif = h4.locator("[data-gif-mini] img");
+  await expect(h4Gif).toHaveCount(1);
+  await expect.poll(async () => h4Gif.evaluate((el) => el.naturalWidth || 0)).toBeGreaterThan(0);
   await expect(h4.locator("[data-demo-ref]")).toHaveAttribute("href", /columbiadoctors\.org\/health-library\/multimedia\/shoulder-abduction-isometric-1\/$/);
   await expect(h4.locator("[data-tips]")).toContainText("Empuja el codo");
   await expect(h4.locator("[data-tips]")).not.toContainText("Dorso de la mano");

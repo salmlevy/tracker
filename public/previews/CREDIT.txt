@@ -16,3 +16,22 @@ glutes/bent-knee-lying-twist-male carga la zona lumbar. Estos gif imitan el
 estilo de ese catálogo (figura anatómica gris, músculo marcado en rojo, 360×360,
 10 fps, fondo blanco) y muestran el gesto descargado, sin salto.
 https://github.com/JahelCuadrado/ExerciseGymGifsDB/tree/v1.1.0
+
+h4.gif — isométrico de abducción en pared: codo a 90°, el codo empuja la pared, el brazo no se eleva. Cuadro nuevo.
+h4-alt.gif — abducción isométrica en polea, sentado, sin subir el brazo. Cuadro nuevo.
+wEsc.gif — apriete de escápulas sentado, sin peso. Cuadro nuevo.
+wEsc-alt.gif — apriete de escápulas acostado. Cuadro nuevo.
+wA1-alt.gif — empuje de pecho contra la pared, sentado. Cuadro nuevo.
+wA2.gif — empuje de tríceps sentado, manos en el asiento, sin peso. Cuadro nuevo.
+wA2-alt.gif — extensión de tríceps contra la pared. Cuadro nuevo.
+wB1.gif — remo isométrico sentado, codos atrás, sin carga. Cuadro nuevo.
+wB1-alt.gif — remo isométrico sentado con banda suave. Cuadro nuevo.
+wB2.gif — curl isométrico sentado, sin mancuerna. Cuadro nuevo.
+wB2-alt.gif — curl isométrico sentado con banda. Cuadro nuevo.
+wC1-alt.gif — apriete de glúteo acostado, sin peso. Cuadro nuevo.
+wC2.gif — extensión de rodilla sentada, sin disco. Cuadro nuevo.
+wC2-alt.gif — empuje del pie contra el piso, sentado. Cuadro nuevo.
+El catálogo v1.1.0 no trae esos isométricos. wA1 usa pectorals/isometric-chest-squeeze.gif
+y wC1 usa glutes/low-glute-bridge-on-floor.gif, que sí son ese gesto. Los cuadros nuevos
+imitan el estilo (figura anatómica gris, músculo en rojo, 360×360, fondo blanco) y no
+cargan la columna.

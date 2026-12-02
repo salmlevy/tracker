@@ -58,7 +58,7 @@ test("al empezar no pregunta el esfuerzo y al cerrar sí", async ({ page }, info
     await page.screenshot({ path: "/opt/cursor/artifacts/esfuerzo-cierre-iphone14-oscuro.png" });
   }
   await ask.getByRole("radio", { name: "Hoy normal" }).click();
-  await page.locator("[data-guardar-sesion]").click();
+  await expect(page.locator("[data-extras]")).toHaveCount(0);
   await expect(page.getByLabel("Guardado")).toBeVisible();
   const guardado = await page.evaluate(() => JSON.parse(localStorage.getItem("trk_gymu_history_v1") || "[]"));
   expect(guardado[guardado.length - 1].empuje).toBeUndefined();
