@@ -28,6 +28,23 @@ export function extrasDelDia(dayId) {
   }).filter(Boolean);
 }
 
+/* El siguiente que todavía no está en la sesión. */
+export function siguienteExtra(dayId, presentes) {
+  const ya = new Set(presentes || []);
+  return extrasDelDia(dayId).find((ex) => ex && !ya.has(ex.id)) || null;
+}
+
+export function agregarExtra(presentes, dayId) {
+  const lista = Array.isArray(presentes) ? presentes.slice() : [];
+  const next = siguienteExtra(dayId, lista);
+  if (!next) return lista;
+  return lista.concat(next.id);
+}
+
+export function quitarExtra(presentes, id) {
+  return (presentes || []).filter((x) => x !== id);
+}
+
 /* Un log del extra solo se queda si marcó al menos una serie.
    «Hoy normal» no arrastra esos ejercicios. */
 export function logsDeCierre(logs, dayId, conExtra) {

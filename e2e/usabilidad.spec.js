@@ -1211,6 +1211,11 @@ test("la pregunta de esfuerzo cabe al cerrar, en el iPhone", async ({ page }, in
   if (info.project.name === "iphone-se-light-chromium") await grupo.screenshot({ path: "/opt/cursor/artifacts/esfuerzo-se-claro.png" });
   if (info.project.name === "iphone-se-dark-webkit") await grupo.screenshot({ path: "/opt/cursor/artifacts/esfuerzo-se-oscuro.png" });
   await grupo.getByRole("radio", { name: "Sí" }).click();
+  await expect(page.locator(".sess-head")).toBeVisible();
+  await expect(page.locator("[data-esfuerzo-cierre]")).toHaveCount(0);
+  await expect(page.locator("[data-ex-id='b8']")).toBeVisible();
+  await page.getByRole("button", { name: "Terminar sesión" }).click();
+  await expect(page.locator("[data-esfuerzo-cierre]")).toHaveCount(0);
   await page.locator("[data-guardar-sesion]").click();
   await expect(page.getByLabel("Guardado")).toBeVisible();
   const guardado = await page.evaluate(() => JSON.parse(localStorage.getItem("trk_gymu_history_v1") || "[]"));

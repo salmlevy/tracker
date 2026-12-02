@@ -52,40 +52,60 @@ test("cada calentamiento muestra su gif y se puede ampliar", async ({ page }, in
   await expect(page.locator("[data-gif-grande]")).toHaveCount(0);
 });
 
-test("sí al cerrar propone extras con gif y se pueden registrar", async ({ page }, info) => {
+async function alinear(page, id) {
+  await page.locator("[data-ex-id='" + id + "']").evaluate((node) => {
+    const sc = node.closest(".app-scroll") || document.querySelector(".app-scroll");
+    const head = document.querySelector(".sess-head");
+    const bajo = head ? head.getBoundingClientRect().bottom : 0;
+    if (!sc) return;
+    sc.scrollTop += node.getBoundingClientRect().top - bajo - 8;
+  });
+}
+
+test("sí vuelve a la sesión con el extra, el más suma y la cruz quita", async ({ page }, info) => {
   test.setTimeout(90000);
   await empezar(page, "Push");
-  await expect(page.locator("[data-extras]")).toHaveCount(0);
+  await expect(page.locator("[data-agregar-extra]")).toHaveCount(0);
+  await expect(page.locator("[data-quitar-extra]")).toHaveCount(0);
   await page.locator("[data-serie-check]").first().click();
   await page.getByRole("button", { name: "Terminar sesión" }).click();
-  const ask = page.locator("[data-esfuerzo-cierre]");
-  await ask.getByRole("radio", { name: "Sí" }).click();
-  const extras = page.locator("[data-extras]");
-  await expect(extras).toBeVisible();
-  await expect(extras).toContainText("Elev. Frontales");
-  await expect(extras).toContainText("Crossover");
-  for (const id of ["a4", "a7"]) {
-    const card = extras.locator("[data-ex-id='" + id + "']");
-    await gifVisible(card.locator("[data-gif-mini] img"));
-    await card.locator("[data-gif-mini]").click();
-    const grande = page.locator("[data-gif-grande] img");
-    await gifVisible(grande);
-    await page.locator("[data-gif-grande]").click({ position: { x: 8, y: 8 } });
-    await expect(page.locator("[data-gif-grande]")).toHaveCount(0);
-  }
-  const a4 = extras.locator("[data-ex-id='a4']");
+  await page.locator("[data-esfuerzo-cierre]").getByRole("radio", { name: "Sí" }).click();
+  await expect(page.locator(".sess-head")).toBeVisible();
+  await expect(page.locator("[data-esfuerzo-cierre]")).toHaveCount(0);
+  const a4 = page.locator("[data-ex-id='a4']");
+  await expect(a4).toBeVisible();
+  await expect(a4).toHaveAttribute("data-extra", "1");
+  await expect(a4).toContainText("Elev. Frontales");
+  await gifVisible(a4.locator("[data-gif-mini] img"));
+  await expect(a4.locator("[data-quitar-extra]")).toBeVisible();
+  await expect(page.locator("[data-ex-id='a1'] [data-quitar-extra]")).toHaveCount(0);
+  await expect(page.locator("[data-ex-id='a7']")).toHaveCount(0);
+  const mas = page.locator("[data-agregar-extra]");
+  await expect(mas).toBeVisible();
+  await expect(mas).toContainText("Agregar otro extra");
+  await alinear(page, "a4");
+  if (info.project.name === "iphone-14-light-chromium") await page.screenshot({ path: "/opt/cursor/artifacts/extra-sesion-claro.png" });
+  if (info.project.name === "iphone-14-dark-chromium") await page.screenshot({ path: "/opt/cursor/artifacts/extra-sesion-oscuro.png" });
+  if (info.project.name === "iphone-14-dark-webkit") await page.screenshot({ path: "/opt/cursor/artifacts/extra-sesion-oscuro-webkit.png" });
+  await mas.click();
+  const a7 = page.locator("[data-ex-id='a7']");
+  await expect(a7).toBeVisible();
+  await expect(a7).toContainText("Crossover");
+  await gifVisible(a7.locator("[data-gif-mini] img"));
+  await expect(page.locator("[data-agregar-extra]")).toHaveCount(0);
+  await expect(page.locator("[data-extras-completos]")).toBeVisible();
+  await a7.locator("[data-quitar-extra]").click();
+  await expect(a7).toHaveCount(0);
+  await expect(page.locator("[data-agregar-extra]")).toBeVisible();
+  await alinear(page, "a4");
   const peso = a4.locator("[data-set-input='peso']").first();
   await expect(peso).toHaveValue("30");
   await peso.fill("35");
   await peso.blur();
   await a4.getByRole("button", { name: "Listo serie 1" }).click();
   await expect(a4).toContainText("35");
-  if (info.project.name === "iphone-14-light-chromium") {
-    await page.screenshot({ path: "/opt/cursor/artifacts/extras-push-claro.png" });
-  }
-  if (info.project.name === "iphone-14-dark-webkit") {
-    await page.screenshot({ path: "/opt/cursor/artifacts/extras-push-oscuro.png" });
-  }
+  await page.getByRole("button", { name: "Terminar sesión" }).click();
+  await expect(page.locator("[data-esfuerzo-cierre]")).toHaveCount(0);
   await page.locator("[data-guardar-sesion]").click();
   await expect(page.getByLabel("Guardado")).toBeVisible();
   const guardado = await page.evaluate(() => JSON.parse(localStorage.getItem("trk_gymu_history_v1") || "[]"));
@@ -95,32 +115,4 @@ test("sí al cerrar propone extras con gif y se pueden registrar", async ({ page
   expect(sesion.logs.a4.sets[0].done).toBe(true);
   expect(sesion.logs.a4.sets[0].w).toBe(35);
   expect(sesion.logs.a7).toBeUndefined();
-
-  await page.goto("/");
-  await page.locator("[data-tab='pesas']").click();
-  await page.getByRole("button", { name: /Pull/ }).click();
-  await page.getByRole("button", { name: "Empezar Pull" }).click();
-  await page.locator("[data-serie-check]").first().click();
-  await page.getByRole("button", { name: "Terminar sesión" }).click();
-  await page.locator("[data-esfuerzo-cierre]").getByRole("radio", { name: "Sí" }).click();
-  const pull = page.locator("[data-extras]");
-  await expect(pull).toContainText("Curl Inclinado");
-  await expect(pull).toContainText("Hiperextensión");
-  for (const id of ["b8", "b11"]) await gifVisible(pull.locator("[data-ex-id='" + id + "'] [data-gif-mini] img"));
-  await page.locator("[data-esfuerzo-cierre]").getByRole("radio", { name: "Hoy normal" }).click();
-  await expect(page.getByLabel("Guardado")).toBeVisible();
-
-  await page.goto("/");
-  await page.locator("[data-tab='pesas']").click();
-  await page.getByRole("button", { name: /Legs/ }).click();
-  await page.getByRole("button", { name: "Empezar Legs + Core" }).click();
-  await page.locator("[data-serie-check]").first().click();
-  await page.getByRole("button", { name: "Terminar sesión" }).click();
-  await page.locator("[data-esfuerzo-cierre]").getByRole("radio", { name: "Sí" }).click();
-  const legs = page.locator("[data-extras]");
-  await expect(legs).toContainText("Aductor");
-  await expect(legs).toContainText("Reverse Crunch");
-  for (const id of ["c6", "c10"]) await gifVisible(legs.locator("[data-ex-id='" + id + "'] [data-gif-mini] img"));
-  const aductor = legs.locator("[data-ex-id='c6'] [data-set-input='peso']").first();
-  await expect(aductor).toHaveValue("95");
 });
