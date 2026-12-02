@@ -2161,7 +2161,7 @@ const ExCard = ({ ex, dayId, hist, mode, open, onToggle, onCollapse, log, setLog
           {gifSrc && gifOk && (
             <button type="button" data-gif-mini aria-expanded={gifGrande} aria-label={gifGrande ? "Cerrar gif" : "Ampliar gif"} onClick={(e) => { e.stopPropagation(); setGifGrande((g) => !g); }}
               style={{ width: 72, height: 72, flexShrink: 0, padding: 0, borderRadius: 10, overflow: "hidden", border: `1px solid ${C.line}`, background: "#111318" }}>
-              <img src={gifSrc} alt="" onError={() => setGifOk(false)} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+              <img src={gifSrc} alt="" decoding="async" onError={() => setGifOk(false)} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
             </button>
           )}
           <div style={{ flex: 1, minWidth: 0 }}>
