@@ -178,6 +178,32 @@ export const SIN_GYM_CLIPS = {
 };
 Object.assign(CLIPS, SIN_GYM_CLIPS);
 
+/* Calentamiento de la rutina única. El catálogo v1.1.0 se usa solo cuando
+   el GIF es ese gesto: apretón de pecho con las palmas juntas, y puente
+   de glúteo en el piso. El resto son isométricos sin un GIF exacto ahí
+   (pared, escápulas, tríceps sentado, remo y curl sin carga, cuádriceps
+   sentado). Esos viven en /previews, mismo estilo: figura en gris, músculo
+   en rojo, 360 px, fondo blanco, sin peso y sin carga axial. */
+export const CALOR_CLIPS = {
+  h4: "/previews/h4.gif",
+  "h4~alt": "/previews/h4-alt.gif",
+  wEsc: "/previews/wEsc.gif",
+  "wEsc~alt": "/previews/wEsc-alt.gif",
+  wA1: "pectorals/isometric-chest-squeeze.gif",
+  "wA1~alt": "/previews/wA1-alt.gif",
+  wA2: "/previews/wA2.gif",
+  "wA2~alt": "/previews/wA2-alt.gif",
+  wB1: "/previews/wB1.gif",
+  "wB1~alt": "/previews/wB1-alt.gif",
+  wB2: "/previews/wB2.gif",
+  "wB2~alt": "/previews/wB2-alt.gif",
+  wC1: "glutes/low-glute-bridge-on-floor.gif",
+  "wC1~alt": "/previews/wC1-alt.gif",
+  wC2: "/previews/wC2.gif",
+  "wC2~alt": "/previews/wC2-alt.gif",
+};
+Object.assign(CLIPS, CALOR_CLIPS);
+
 export function cierrePreviewEx(id) {
   const key = "cierre-" + id;
   if (!CLIPS[key]) return null;

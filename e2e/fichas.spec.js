@@ -1,12 +1,21 @@
 import { expect, test } from "@playwright/test";
 
+async function abrirTarjeta(card) {
+  await card.evaluate((node) => {
+    const sc = node.closest(".app-scroll") || document.querySelector(".app-scroll");
+    const head = document.querySelector(".sess-head");
+    const bajo = head ? head.getBoundingClientRect().bottom : 0;
+    if (!sc) return;
+    sc.scrollTop += node.getBoundingClientRect().top - bajo - 8;
+  });
+  const abrir = card.getByRole("button", { name: "Abrir ejercicio" });
+  if (await abrir.count()) await abrir.click();
+}
+
 async function abrirPush(page) {
   await page.goto("/");
   await page.locator("[data-tab='pesas']").click();
   await page.getByRole("button", { name: /Push/ }).click();
-  await page.getByRole("radio", { name: /Normal/ }).click();
-  const ask = page.locator("[data-hombro-ask]");
-  if (await ask.count()) await ask.getByRole("radio", { name: "No", exact: true }).click();
   await page.getByRole("button", { name: "Empezar Push" }).click();
   await expect(page.locator(".sess-head")).toBeVisible();
 }
@@ -25,24 +34,42 @@ async function encuadrar(page, card) {
   });
 }
 
-test("el dolor se pregunta al empezar y no en cada ejercicio", async ({ page }, info) => {
+test("al empezar no pregunta el esfuerzo y al cerrar sí", async ({ page }, info) => {
   await page.goto("/");
   await page.locator("[data-tab='pesas']").click();
+  await expect(page.locator("[data-gym-id='gym-technogym']")).toContainText("Navy");
   await page.getByRole("button", { name: /Push/ }).click();
-  const ask = page.locator("[data-hombro-ask]");
+  await expect(page.locator("[data-esfuerzo-ask]")).toHaveCount(0);
+  await expect(page.locator("[data-esfuerzo-cierre]")).toHaveCount(0);
+  await expect(page.locator("[data-hombro-ask]")).toHaveCount(0);
+  await expect(page.locator("[data-molestia-ask]")).toHaveCount(0);
+  await page.getByRole("button", { name: "Empezar Push" }).click();
+  await expect(page.locator(".sess-head")).toBeVisible();
+  await expect(page.locator("[data-esfuerzo-cierre]")).toHaveCount(0);
+  await page.locator("[data-serie-check]").first().click();
+  await page.getByRole("button", { name: "Terminar sesión" }).click();
+  const ask = page.locator("[data-esfuerzo-cierre]");
   await expect(ask).toBeVisible();
-  await expect(ask).toContainText("hombro");
+  await expect(ask).toContainText("empujarle");
   if (info.project.name === "iphone-14-light-webkit") {
-    await page.screenshot({ path: "/opt/cursor/artifacts/dolor-inicio-iphone14.png" });
+    await page.screenshot({ path: "/opt/cursor/artifacts/esfuerzo-cierre-iphone14.png" });
   }
   if (info.project.name === "iphone-14-dark-webkit") {
-    await page.screenshot({ path: "/opt/cursor/artifacts/dolor-inicio-iphone14-oscuro.png" });
+    await page.screenshot({ path: "/opt/cursor/artifacts/esfuerzo-cierre-iphone14-oscuro.png" });
   }
-  await page.getByRole("radio", { name: /Normal/ }).click();
-  await ask.getByRole("radio", { name: "No" }).click();
+  await ask.getByRole("radio", { name: "Hoy normal" }).click();
+  await expect(page.locator("[data-extras]")).toHaveCount(0);
+  await expect(page.getByLabel("Guardado")).toBeVisible();
+  const guardado = await page.evaluate(() => JSON.parse(localStorage.getItem("trk_gymu_history_v1") || "[]"));
+  expect(guardado[guardado.length - 1].empuje).toBeUndefined();
+  await page.getByRole("button", { name: "Volver al inicio" }).click();
+  await page.getByRole("button", { name: /Push/ }).click();
   await page.getByRole("button", { name: "Empezar Push" }).click();
   await expect(page.locator("[data-dolor-ex]")).toHaveCount(0);
-  await page.locator("[data-ex-id]").first().getByRole("button", { name: "Más", exact: true }).click();
+  await expect(page.locator("[data-ex-id='a1r']")).toHaveCount(0);
+  const primera = page.locator("[data-ex-id]").first();
+  const mas = primera.getByRole("button", { name: "Más", exact: true });
+  if (await mas.count()) await mas.click();
   await expect(page.locator("[data-dolor-ex]")).toHaveCount(0);
 });
 
@@ -80,14 +107,14 @@ test("acordeón, nota a lo ancho, borde y contador", async ({ page }, info) => {
   const sinCorte = await nota.evaluate((el) => el.value === "nota ancha" && el.scrollWidth <= el.clientWidth + 8);
   expect(sinCorte).toBe(true);
 
-  await segunda.getByRole("button", { name: "Abrir ejercicio" }).click();
+  await abrirTarjeta(segunda);
   await expect(segunda).toHaveAttribute("data-abierto", "1");
   await expect(primera).toHaveAttribute("data-abierto", "0");
-  await tercera.getByRole("button", { name: "Abrir ejercicio" }).click();
+  await abrirTarjeta(tercera);
   await expect(tercera).toHaveAttribute("data-abierto", "1");
   await expect(segunda).toHaveAttribute("data-abierto", "0");
 
-  await primera.getByRole("button", { name: "Abrir ejercicio" }).click();
+  await abrirTarjeta(primera);
   await expect(primera).toHaveAttribute("data-abierto", "1");
   await expect(tercera).toHaveAttribute("data-abierto", "0");
   await primera.locator("button").filter({ hasText: "✓" }).last().click();
@@ -103,9 +130,9 @@ test("acordeón, nota a lo ancho, borde y contador", async ({ page }, info) => {
   }
   if (info.project.name === "iphone-14-dark-webkit") {
     await encuadrar(page, tercera);
-    await tercera.getByRole("button", { name: "Abrir ejercicio" }).click();
+    await abrirTarjeta(tercera);
     await page.screenshot({ path: "/opt/cursor/artifacts/tarjeta-blanca-nota-iphone14-oscuro.png" });
-    await primera.getByRole("button", { name: "Abrir ejercicio" }).click();
+    await abrirTarjeta(primera);
   }
 
   for (let i = 0; i < 8 && await primera.getAttribute("data-estado") !== "listo"; i++) {
@@ -115,7 +142,7 @@ test("acordeón, nota a lo ancho, borde y contador", async ({ page }, info) => {
   }
   await expect(primera).toHaveAttribute("data-estado", "listo");
   if (await primera.getAttribute("data-abierto") !== "1") {
-    await primera.getByRole("button", { name: "Abrir ejercicio" }).click();
+    await abrirTarjeta(primera);
   }
   const verde = rgb(await primera.evaluate((el) => getComputedStyle(el).borderTopColor));
   expect(verde[1]).toBeGreaterThan(verde[0]);
@@ -125,7 +152,7 @@ test("acordeón, nota a lo ancho, borde y contador", async ({ page }, info) => {
   if (info.project.name === "iphone-14-light-webkit") {
     await encuadrar(page, primera);
     await page.screenshot({ path: "/opt/cursor/artifacts/tarjeta-verde-nota-iphone14.png" });
-    await tercera.getByRole("button", { name: "Abrir ejercicio" }).click();
+    await abrirTarjeta(tercera);
     await encuadrar(page, tercera);
     await page.screenshot({ path: "/opt/cursor/artifacts/tarjeta-blanca-contador-iphone14.png" });
   }

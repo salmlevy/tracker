@@ -3,13 +3,6 @@ import { expect, test } from "@playwright/test";
 async function empezar(page, dia, nombre) {
   await page.locator("[data-tab='pesas']").click();
   await page.getByRole("button", { name: dia }).click();
-  await page.getByRole("radio", { name: /Normal/ }).click();
-  const hombro = page.locator("[data-hombro-ask]");
-  if (await hombro.count()) await hombro.getByRole("radio", { name: "No" }).click();
-  const molestia = page.locator("[data-molestia-ask]");
-  if (await molestia.count()) await molestia.getByRole("radio", { name: "No" }).click();
-  const dolor = page.locator("[data-dolor-inicio]");
-  if (await dolor.count()) await dolor.getByRole("radio", { name: "No" }).click();
   await page.getByRole("button", { name: "Empezar " + nombre }).click();
   await expect(page.locator(".sess-head")).toBeVisible();
 }

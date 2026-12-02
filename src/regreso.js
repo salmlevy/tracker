@@ -824,11 +824,11 @@ export function regresoStats(hist, runs, today, timeZone) {
 }
 
 /* Línea sin culpa para "Hoy toca" cuando la siguiente sesión sería un regreso.
-   Si le cuesta, sugiere la versión ligera que ya existe (modo Relajado). */
+   Si algo molesta, se cambia solo ese ejercicio. La rutina del día no cambia. */
 export function lineaSinCulpa(stats, nombre, gym) {
   if (!stats || !stats.pendiente) return "";
   const que = nombre ? "Hoy toca " + nombre + ", sin compensar nada." : "Hoy toca lo que sigue, sin compensar nada.";
-  const ligera = gym ? " Si te cuesta, hazla en Relajado." : "";
+  const ligera = gym ? " Si algo molesta, cambia solo ese ejercicio." : "";
   if (stats.faltoAyer) return "Ayer no se pudo y está bien. " + que + ligera;
   return "Unos días sin entrenar no borran nada. " + que + ligera;
 }

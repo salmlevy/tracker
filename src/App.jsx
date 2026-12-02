@@ -1,9 +1,13 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { parseNota, applyParsedProtocol, hydrateTroteFromNotas, formatPlanLines, planIsEmpty } from "./parseNota.js";
-import { HOMBRO_KEY, HOMBRO_DIAS, DOLOR_MAX, preguntaActiva, registrar, semanaRehab, bumpRehab, rehabCatalog, curvaDolor } from "./hombro.js";
-import { MODOS, MODO_INFO, isModo, preselectModo, capSets, estimateMin, modoSeries } from "./modo.js";
+import { HOMBRO_KEY, HOMBRO_DIAS, DOLOR_MAX, registrar, semanaRehab, bumpRehab, rehabCatalog, curvaDolor } from "./hombro.js";
+import { MODOS, MODO_INFO, isModo, capSets } from "./modo.js";
 import { diaDeSesion } from "./escala.js";
+import { RUTINA_ID, diaUnico, minutosDe } from "./rutina.js";
+import { OPCION_NORMAL, OPCION_SI, PREGUNTA_EMPUJE, aplicarEmpuje, empujePendiente } from "./esfuerzo.js";
+import { agregarExtra, extrasDelDia, logsDeCierre, quitarExtra, siguienteExtra } from "./extras.js";
+import { aplicarPausa, estadoPausa, histParaProgresion, marcaPausa } from "./pausa.js";
 import { activeType, afterCompleteOpenIds, altPrevSets, applyVuelta, cuesFor, firstPendingExId, fmtClock, isKeyboardChromeOpen, keyboardInsetPx, lastOptFor, nextSessionExId, noteFixedBox, optLabel, padPlan, referenciaHref, resolveOpt, sessionExIds, shouldDockNote, stopVuelta, viewEx, vueltaHeldSec, youtubeHref } from "./exTools.js";
 import { DAYS, ORDER } from "./dias.js";
 import { SIN_GYM_ID, SIN_GYM_MIN, diaSinGym, esSinGym } from "./sinGym.js";
@@ -26,7 +30,7 @@ import { GYM_KEY, GYM_SEL_KEY, HABITUAL_ID, armarSugerencia, asegurarGyms, clave
 import { lastTwoGym, sesionTocaGym, textoSesionPasada, varianteDeUltima } from "./historial.js";
 import { pasoSiguiente, textoSiguiente } from "./progresion.js";
 import { enNavy } from "./b5.js";
-import { logsRepetidos } from "./firmaLogs.js";
+import { firmaLogs } from "./firmaLogs.js";
 import { MAQ_KEY, claveMaquina, lineaComparacion, lineaMaquina, maquinaDeGym, maquinaEnNota, maquinasDeSesion, mediaMaquina, musculoDe, registrarMaquina } from "./sustitutos.js";
 /* Variante para comparar con la tarjeta sin miniatura. Esta rama la muestra; la otra no. */
 const GIF_MINI = true;
@@ -226,7 +230,8 @@ function aplicarCarga(plan, ex) {
   const st = ex.step || 1;
   return plan.map((s) => ({ ...s, w: Math.max(0, Math.round(((Number(s.w) || 0) * p) / st) * st) }));
 }
-/* Plan de regreso con el tope de series del modo (nunca agrega series). */
+/* Plan de regreso viejo, solo si se reanuda un borrador con modo.
+   La rutina única usa pausa.js y no este porcentaje. */
 function retPlanFor(hist, ex, v, ret) {
   const b = buildReturnPlan(hist, ex, v, ret);
   if (!b) return b;
@@ -239,7 +244,7 @@ function retPlanFor(hist, ex, v, ret) {
   return { ...b, sets: aplicarCarga(sets, ex) };
 }
 /* En un gym nuevo, 60–70% del último peso de EW. Con historial propio, ese historial. */
-function resolverPlan(hist, dayId, ex, v, mode, gym, gyms, ret) {
+function resolverPlan(hist, dayId, ex, v, mode, gym, gyms, ret, extra) {
   const gymId = (gym && gym.id) || HABITUAL_ID;
   const esSub = String(v || "").startsWith("sub:");
   const propio = !esSub && usarHistorialPropio(hist, dayId, ex.id, v, gymId, gyms);
@@ -272,22 +277,53 @@ function resolverPlan(hist, dayId, ex, v, mode, gym, gyms, ret) {
     });
     if (sug) return { sets: sug.sets, sugerencia: sug, propio: false, hist: hab };
   }
-  const filtrado = (hist || []).filter((s) => sesionTocaGym(s, gymId, gyms));
-  if (ret && ret.active) {
-    const built = retPlanFor(filtrado, ex, v, ret);
+  const info = extra || {};
+  const legado = !!info.legado;
+  const fuente = legado ? (hist || []) : histParaProgresion(hist || [], info.timeZone);
+  const filtrado = fuente.filter((s) => sesionTocaGym(s, gymId, gyms));
+  if (legado && ret && ret.active) {
+    const built = retPlanFor(filtrado.length ? filtrado : fuente, ex, v, ret);
     if (built) return { sets: built.sets, sugerencia: null, propio: true, hist: hist || [], retBuilt: built };
   }
-  return { sets: planFor(hist || [], dayId, ex, v, mode, gymId, gyms), sugerencia: null, propio: true, hist: hist || [] };
+  let sets = planFor(fuente, dayId, ex, v, mode, gymId, gyms);
+  if (!legado && info.pausa && info.pausa.activo && !(ex && ex.warm)) sets = aplicarPausa(sets, ex, info.pausa.pct);
+  if (!legado && info.empuje) sets = aplicarEmpuje(sets, ex, { si: true, serieExtra: !!(info.serieExtraId && ex && ex.id === info.serieExtraId) });
+  return { sets, sugerencia: null, propio: true, hist: hist || [] };
 }
-/* Día de la sesión: 6 modos (versión × molestia) contra el mejor momento. */
-function sessionDay(dayId, energy, hist, hombro) {
+/* Rutina única del día. Un borrador viejo con modo se reanuda como quedó. */
+function sessionDay(dayId, energy) {
   if (esSinGym(dayId)) return diaSinGym();
   const d = DAYS[dayId];
   if (!d) return d;
-  if (!isModo(energy)) return d;
+  if (isModo(energy)) return null;
+  return diaUnico(dayId);
+}
+function sessionDayFull(dayId, energy, hombro) {
+  const unica = sessionDay(dayId, energy);
+  if (unica) return unica;
+  if (esSinGym(dayId) || !DAYS[dayId]) return sessionDay(dayId, energy) || DAYS[dayId];
   const molestia = !!(hombro && (hombro.dolor || hombro.molestia));
   return diaDeSesion(dayId, energy, { molestia, semana: (hombro && hombro.semana) || 1 });
 }
+function planInfo(energy, pausa, hist, dayId, day, empujeAhora) {
+  const legado = isModo(energy);
+  return {
+    legado,
+    pausa: legado ? null : (pausa || null),
+    empuje: !legado && (empujeAhora === true || empujePendiente(hist, dayId)),
+    serieExtraId: !legado && day ? (((day.ex || []).find((e) => e && !e.warm) || {}).id || "") : "",
+    timeZone: deviceTimeZone(),
+  };
+}
+const PausaAviso = ({ pausa }) => {
+  if (!pausa || !pausa.activo) return null;
+  return (
+    <div data-pausa className="rounded-xl px-3 py-2" style={{ background: C.card, border: `1px solid ${C.line}` }}>
+      <div style={{ fontSize: 13, fontWeight: 800, color: C.txt }}>{pausa.titulo}</div>
+      <div style={{ fontSize: 12, color: C.mut, marginTop: 2, lineHeight: 1.35 }}>{pausa.cuerpo}</div>
+    </div>
+  );
+};
 
 /* ============ STORAGE ============ */
 async function stGet(k) { try { const r = await window.storage.get(k); return r && r.value ? JSON.parse(r.value) : null; } catch { return null; } }
@@ -1810,22 +1846,11 @@ const GymPicker = ({ gyms, gymId, propuesta, aviso, onElegir, onCrear, onEditar,
 };
 
 /* ============ HOME ============ */
-const Home = ({ hombroReg, hist, gyms, gymId, propuesta, avisoGym, onElegirGym, onCrearGym, onEditarGym, onConfirmarGym, onDetectarGym, onUbicacionGym, onStart, onStartSin, onDelete, onEditDate, onImport, msg, troteRef, ongoing, onResume, prefDay, notice, fb, onCambio, onCambioDismiss, onCambioText }) => {
+const Home = ({ hombroReg, hist, gyms, gymId, propuesta, avisoGym, onElegirGym, onCrearGym, onEditarGym, onConfirmarGym, onDetectarGym, onUbicacionGym, onStart, onStartSin, onDelete, onEditDate, onImport, msg, troteRef, ongoing, onResume, prefDay, pausa, fb, onCambio, onCambioDismiss, onCambioText }) => {
   const [pick, setPick] = useState(null);
-  const [energy, setEnergyRaw] = useState(() => preselectModo(hist));
-  const modoTouched = useRef(false);
-  const setEnergy = (m) => { modoTouched.current = true; setEnergyRaw(m); };
-  useEffect(() => { if (!modoTouched.current) setEnergyRaw(preselectModo(hist)); }, [hist.length]); // eslint-disable-line
-  const [hDolor, setHDolor] = useState(null);
   const [dolorHoy, setDolorHoy] = useState(null);
-  const [hInt, setHInt] = useState(null);
-  const [molestia, setMolestia] = useState(null);
-  useEffect(() => { setHDolor(null); setHInt(null); setMolestia(null); setDolorHoy(null); }, [pick]);
-  const askHombro = pick && preguntaActiva(hombroReg, pick);
-  const hombroOk = !askHombro || hDolor === false || (hDolor === true && hInt != null);
-  const dolorOk = askHombro || pick === "C" || pick === SIN_GYM_ID || dolorHoy !== null;
-  const molestiaOk = pick !== "C" || molestia !== null;
-  const listo = pick === SIN_GYM_ID ? dolorHoy !== null : hombroOk && molestiaOk && dolorOk;
+  useEffect(() => { setDolorHoy(null); }, [pick]);
+  const listo = pick === SIN_GYM_ID ? dolorHoy !== null : !!pick;
   const curva = curvaDolor(hombroReg);
   const [delIdx, setDelIdx] = useState(null);
   const [showHist, setShowHist] = useState(false);
@@ -1845,7 +1870,7 @@ const Home = ({ hombroReg, hist, gyms, gymId, propuesta, avisoGym, onElegirGym, 
           <div style={{ fontSize: 30, fontWeight: 700, fontFamily: F.disp, textTransform: "uppercase", letterSpacing: 0.5, lineHeight: 1.1 }}>¿Qué toca hoy?</div>
         </div>}
       />
-      {notice && <ReturnNotice {...notice} />}
+      <PausaAviso pausa={pausa} />
       {(!pick || pick === SIN_GYM_ID) && (
         <button type="button" data-sin-gym aria-pressed={pick === SIN_GYM_ID} onClick={() => setPick(pick === SIN_GYM_ID ? null : SIN_GYM_ID)} className="rounded-2xl p-4 text-left" style={{ background: pick === SIN_GYM_ID ? C.card2 : C.card, border: `1.5px solid ${pick === SIN_GYM_ID ? C.acc : C.line}` }}>
           <div style={{ fontSize: 21, fontWeight: 700, fontFamily: F.disp, textTransform: "uppercase" }}>Sin gym</div>
@@ -1871,6 +1896,7 @@ const Home = ({ hombroReg, hist, gyms, gymId, propuesta, avisoGym, onElegirGym, 
               {suggested === d && <span style={{ fontSize: 11, fontWeight: 700, color: C.good, background: C.goodDark, padding: "3px 8px", borderRadius: 99 }}>TE TOCA</span>}
             </div>
             <div style={{ fontSize: 13, color: C.mut, marginTop: 2 }}>{day.mus}</div>
+            <div style={{ fontSize: 13, color: C.mut, marginTop: 2 }}>~{Math.round(minutosDe(diaUnico(d)).total)} min · con calentamiento</div>
             <div style={{ fontSize: 13, color: ds === 0 || ds === 1 ? C.warn : C.mut, marginTop: 6, fontFamily: F.num }}>
               {textoDias(ds)}
             </div>
@@ -1895,62 +1921,8 @@ const Home = ({ hombroReg, hist, gyms, gymId, propuesta, avisoGym, onElegirGym, 
       )}
       {pick && pick !== SIN_GYM_ID && (
         <div className="rounded-2xl p-4" style={{ background: C.card, border: `1px solid ${C.line}` }}>
-          <div style={{ fontSize: 15, fontWeight: 700, fontFamily: F.disp }}>¿Cómo llegas hoy?</div>
-          <div className="flex gap-2" role="radiogroup" aria-label="Modo de hoy" style={{ marginTop: 10, flexWrap: "wrap" }}>
-            {MODOS.map((m) => {
-              const on = energy === m;
-              const conMolestia = askHombro ? hDolor === true : pick === "C" ? molestia === true : false;
-              const dm = diaDeSesion(pick, m, { molestia: conMolestia, semana: askHombro && hDolor != null ? semanaRehab(hombroReg) : 1 });
-              return (
-                <button key={m} type="button" role="radio" aria-checked={on} onClick={() => setEnergy(m)} className="rounded-xl" style={{ flex: "1 1 46%", minWidth: 0, height: 52, padding: "6px 2px", background: on ? C.card2 : "transparent", border: `1.5px solid ${on ? C.acc : C.line}`, color: on ? C.txt : C.mut }}>
-                  <div style={{ fontSize: 13, fontWeight: 700, fontFamily: F.disp, lineHeight: "16px", height: 16, whiteSpace: "nowrap", color: on ? C.acc : C.txt }}>{MODO_INFO[m].n}</div>
-                  <div style={{ fontSize: 9, fontFamily: F.num, lineHeight: "12px", height: 12, whiteSpace: "nowrap", marginTop: 2 }}>{estimateMin(dm)}m · {modoSeries(dm)}s</div>
-                </button>
-              );
-            })}
-          </div>
-          {askHombro && (
-            <div data-hombro-ask style={{ marginTop: 14, paddingTop: 12, borderTop: `1px solid ${C.line}` }}>
-              <div style={{ fontSize: 15, fontWeight: 700, fontFamily: F.disp }}>¿Te sigue doliendo el hombro derecho?</div>
-              <div className="flex gap-2" role="radiogroup" aria-label="Dolor de hombro" style={{ marginTop: 8 }}>
-                {[[true, "Sí"], [false, "No"]].map(([val, t]) => (
-                  <button key={t} type="button" role="radio" aria-checked={hDolor === val} onClick={() => setHDolor(val)} className="rounded-xl font-bold" style={{ flex: 1, minHeight: 44, background: hDolor === val ? C.card2 : "transparent", border: `1.5px solid ${hDolor === val ? C.acc : C.line}`, color: hDolor === val ? C.acc : C.txt }}>{t}</button>
-                ))}
-              </div>
-              {hDolor === true && (
-                <div style={{ marginTop: 10 }}>
-                  <div style={{ fontSize: 12, color: C.mut }}>¿Qué tanto? 0 nada, 10 máximo</div>
-                  <div style={{ marginTop: 6 }}><DolorGrid value={hInt} onPick={setHInt} /></div>
-                </div>
-              )}
-              <div style={{ fontSize: 12, color: C.dim, marginTop: 8 }}>
-                {hDolor === true ? "Hoy va la versión rehab. Si un ejercicio molesta, escríbelo en su nota." : hDolor === false ? "Versión normal, con rotación externa y face pull al calentar." : "Elige para ajustar el día."}
-              </div>
-            </div>
-          )}
-          {!askHombro && pick && pick !== "C" && (
-            <div data-dolor-inicio style={{ marginTop: 14, paddingTop: 12, borderTop: `1px solid ${C.line}` }}>
-              <div style={{ fontSize: 15, fontWeight: 700, fontFamily: F.disp }}>¿Hay dolor hoy?</div>
-              <div style={{ fontSize: 12, color: C.dim, marginTop: 2 }}>Si lo hay, escríbelo en la nota del ejercicio.</div>
-              <div className="flex gap-2" role="radiogroup" aria-label="Dolor de hoy" style={{ marginTop: 8 }}>
-                {[[true, "Sí"], [false, "No"]].map(([val, t]) => (
-                  <button key={t} type="button" role="radio" aria-checked={dolorHoy === val} onClick={() => setDolorHoy(val)} className="rounded-xl font-bold" style={{ flex: 1, minHeight: 44, background: dolorHoy === val ? C.card2 : "transparent", border: `1.5px solid ${dolorHoy === val ? C.acc : C.line}`, color: dolorHoy === val ? C.acc : C.txt }}>{t}</button>
-                ))}
-              </div>
-            </div>
-          )}
-          {pick === "C" && (
-            <div data-molestia-ask style={{ marginTop: 14, paddingTop: 12, borderTop: `1px solid ${C.line}` }}>
-              <div style={{ fontSize: 15, fontWeight: 700, fontFamily: F.disp }}>¿Con molestia hoy?</div>
-              <div style={{ fontSize: 12, color: C.dim, marginTop: 2 }}>Menos peso (80%), más series. Sin carga en la columna.</div>
-              <div className="flex gap-2" role="radiogroup" aria-label="Molestia de hoy" style={{ marginTop: 8 }}>
-                {[[true, "Sí"], [false, "No"]].map(([val, t]) => (
-                  <button key={t} type="button" role="radio" aria-checked={molestia === val} onClick={() => setMolestia(val)} className="rounded-xl font-bold" style={{ flex: 1, minHeight: 44, background: molestia === val ? C.card2 : "transparent", border: `1.5px solid ${molestia === val ? C.acc : C.line}`, color: molestia === val ? C.acc : C.txt }}>{t}</button>
-                ))}
-              </div>
-            </div>
-          )}
-          <button disabled={!listo} onClick={() => { track("gym_modo_elegido", { modo: energy, molestia: askHombro ? !!hDolor : !!molestia }); onStart(pick, energy, askHombro ? { dolor: hDolor, intensidad: hInt, molestia: !!hDolor } : { molestia: !!molestia, dolor: pick === "C" ? !!molestia : dolorHoy === true, intensidad: dolorHoy ? 1 : 0 }); }} className="w-full rounded-xl mt-3 font-bold" style={{ minHeight: 52, background: GRAD, color: C.accText, fontSize: 17, opacity: listo ? 1 : 0.4 }}>
+          <div style={{ fontSize: 12, color: C.dim }}>Si algo molesta, cambia solo ese ejercicio. Sin carga en la columna.</div>
+          <button disabled={!listo} onClick={() => onStart(pick)} className="w-full rounded-xl mt-3 font-bold" style={{ minHeight: 52, background: GRAD, color: C.accText, fontSize: 17, opacity: listo ? 1 : 0.4 }}>
             Empezar {DAYS[pick].name}
           </button>
         </div>
@@ -2023,7 +1995,7 @@ const Home = ({ hombroReg, hist, gyms, gymId, propuesta, avisoGym, onElegirGym, 
 };
 
 /* ============ TARJETA DE EJERCICIO ============ */
-const ExCard = ({ ex, dayId, hist, mode, open, onToggle, onCollapse, log, setLog, viewU, setUnit, gym, gyms, catalogo, ret, fb, onCambio, onCambioDismiss, onCambioText, dolorInicio, sinEquipo }) => {
+const ExCard = ({ ex, dayId, hist, mode, open, onToggle, onCollapse, log, setLog, viewU, setUnit, gym, gyms, catalogo, ret, planExtra, fb, onCambio, onCambioDismiss, onCambioText, dolorInicio, sinEquipo, onQuitar }) => {
   const v = log.v || "main";
   const recMaq = maquinaDeGym(gym, ex.id);
   const maqGuardada = recMaq.confirmada ? recMaq.nombre : "";
@@ -2047,7 +2019,7 @@ const ExCard = ({ ex, dayId, hist, mode, open, onToggle, onCollapse, log, setLog
   const otroGym = !!(gym && gym.id !== HABITUAL_ID);
   const compMaq = otroGym && log.maquina ? lineaComparacion(catalogo, log.maquina, gym && gym.id) : "";
   const lbl = (pasoUi && pasoUi.lbl) || (v === "alt" && ex.alt ? ex.alt.lbl : ex.lbl);
-  const resuelto = useMemo(() => resolverPlan(histUso, dayId, ex, v, mode, gym, gyms, ret), [histUso, dayId, ex, v, mode, gym, gyms, ret]); // eslint-disable-line
+  const resuelto = useMemo(() => resolverPlan(histUso, dayId, ex, v, mode, gym, gyms, ret, planExtra), [histUso, dayId, ex, v, mode, gym, gyms, ret, planExtra]); // eslint-disable-line
   const plan = resuelto.sets;
   const sugerencia = resuelto.sugerencia;
   const retPlan = resuelto.retBuilt || null;
@@ -2183,13 +2155,13 @@ const ExCard = ({ ex, dayId, hist, mode, open, onToggle, onCollapse, log, setLog
   useEffect(() => { setGifOk(true); setGifGrande(false); }, [gifSrc]);
 
   return (
-    <div data-ex-id={ex.id} data-abierto={open ? "1" : "0"} data-estado={total > 0 && doneN >= total ? "listo" : doneN > 0 ? "media" : "nada"} className="rounded-2xl w-full" onClick={!open ? expandIfCollapsed : undefined} style={{ background: C.card, border: `2px solid ${total > 0 && doneN >= total ? C.good : doneN > 0 ? "#E0B34A" : C.line}`, overflow: "hidden", cursor: !open ? "pointer" : undefined }}>
+    <div data-ex-id={ex.id} data-extra={onQuitar ? "1" : undefined} data-abierto={open ? "1" : "0"} data-estado={total > 0 && doneN >= total ? "listo" : doneN > 0 ? "media" : "nada"} className="rounded-2xl w-full" onClick={!open ? expandIfCollapsed : undefined} style={{ background: C.card, border: `2px solid ${total > 0 && doneN >= total ? C.good : doneN > 0 ? "#E0B34A" : C.line}`, overflow: "hidden", cursor: !open ? "pointer" : undefined }}>
       <div style={{ padding: "10px 10px 10px 12px" }}>
         <div className="flex items-center" style={{ gap: 6, minHeight: 40 }}>
           {gifSrc && gifOk && (
             <button type="button" data-gif-mini aria-expanded={gifGrande} aria-label={gifGrande ? "Cerrar gif" : "Ampliar gif"} onClick={(e) => { e.stopPropagation(); setGifGrande((g) => !g); }}
               style={{ width: 72, height: 72, flexShrink: 0, padding: 0, borderRadius: 10, overflow: "hidden", border: `1px solid ${C.line}`, background: "#111318" }}>
-              <img src={gifSrc} alt="" onError={() => setGifOk(false)} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+              <img src={gifSrc} alt="" decoding="async" onError={() => setGifOk(false)} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
             </button>
           )}
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -2205,6 +2177,9 @@ const ExCard = ({ ex, dayId, hist, mode, open, onToggle, onCollapse, log, setLog
             style={{ width: 32, height: 32, flexShrink: 0, fontSize: 16, fontWeight: 700, color: showInfo ? C.acc : C.mut, background: showInfo ? C.accDark : "transparent" }}>ⓘ</button>
           {open && (
             <button type="button" onClick={toggleMas} aria-label="Más" aria-expanded={mas} className="rounded-lg" style={{ ...hdrBtn, fontSize: 22, fontWeight: 800, letterSpacing: 1, color: mas ? C.acc : C.mut, background: "transparent" }}>⋯</button>
+          )}
+          {onQuitar && (
+            <button type="button" data-quitar-extra aria-label="Quitar ejercicio extra" onClick={(e) => { e.stopPropagation(); onQuitar(); }} className="rounded-lg font-bold" style={{ width: 44, height: 44, flexShrink: 0, fontSize: 22, lineHeight: "40px", color: C.mut, background: "transparent", border: `1px solid ${C.line}` }}>×</button>
           )}
         </div>
         {!sinEquipo && subMaq ? <div data-maquina-linea style={{ fontSize: 13, fontWeight: 600, color: C.mut, lineHeight: "18px", marginTop: 2 }}>{subMaq}</div> : null}
@@ -2325,8 +2300,12 @@ const SLOTN = { res: "R1 - Resistencia (cinta)", pot: "R2 - Potencia/colinas (ci
 function buildExport(hist, trote, gyms) {
   const sesiones = (hist || []).map((s) => {
     const dayDef = esSinGym(s) ? diaSinGym() : DAYS[s.day];
+    const extraDia = !esSinGym(s) && DAYS[s.day] ? diaUnico(s.day) : null;
     const ejercicios = [];
-    (dayDef ? [...dayDef.ex, ...rehabCatalog(s.day)] : []).forEach((e) => {
+    const vistos = new Set();
+    (dayDef ? [...dayDef.ex, ...rehabCatalog(s.day), ...(extraDia ? extraDia.ex : [])] : []).forEach((e) => {
+      if (!e || vistos.has(e.id)) return;
+      vistos.add(e.id);
       const l = s.logs && s.logs[e.id] ? norm(s.logs[e.id]) : null;
       const sets = l ? l.sets.filter((x) => x && x.done) : [];
       if (!sets.length) return;
@@ -2356,7 +2335,7 @@ function buildExport(hist, trote, gyms) {
       series: (it.sets || []).filter((x) => x && x.done).map((x, i) => ({ numero: i + 1, peso: x.w, repeticiones: x.r, completada: true })),
       ...(Array.isArray(it.adjuntos) && it.adjuntos.length ? { adjuntos: it.adjuntos } : {}),
     })).filter((x) => x.series.length || (Array.isArray(x.adjuntos) && x.adjuntos.length));
-    return { fecha: s.date, ...(s.savedAt ? { hora_real: s.savedAt } : {}), ...(s.fechaEditada ? { fecha_editada: s.fechaEditada } : {}), dia_id: s.day, dia: dayDef ? dayDef.name : s.day, energia: s.energy || (esSinGym(s) ? "" : "normal"), ...(esSinGym(s) ? { sin_gym: true } : { gym: gymDeSesion(s, gyms) }), ...(s.hombro ? { hombro_derecho: s.hombro } : {}), ejercicios, ejercicios_adicionales: extras, nota_sesion: s.note || "", ...(Array.isArray(s.adjuntos) && s.adjuntos.length ? { adjuntos: s.adjuntos } : {}) };
+    return { fecha: s.date, ...(s.savedAt ? { hora_real: s.savedAt } : {}), ...(s.fechaEditada ? { fecha_editada: s.fechaEditada } : {}), dia_id: s.day, dia: dayDef ? dayDef.name : s.day, energia: s.energy ? s.energy : (esSinGym(s) ? "" : (s.rutina === RUTINA_ID ? "unica" : "normal")), ...(s.rutina ? { rutina: s.rutina } : {}), ...(s.empuje ? { empuje: true } : {}), ...(s.pausa ? { pausa: s.pausa } : {}), ...(esSinGym(s) ? { sin_gym: true } : { gym: gymDeSesion(s, gyms) }), ...(s.hombro ? { hombro_derecho: s.hombro } : {}), ejercicios, ejercicios_adicionales: extras, nota_sesion: s.note || "", ...(Array.isArray(s.adjuntos) && s.adjuntos.length ? { adjuntos: s.adjuntos } : {}) };
   });
   const weeks = (trote && trote.weeks) || {};
   const recetas = Object.entries(weeks).map(([wk, w]) => {
@@ -2421,7 +2400,7 @@ function optIdFromLabel(dayId, exId, label) {
 function importParse(p) {
   if (p && Array.isArray(p.sesiones_pesas)) {
     const history = p.sesiones_pesas.map((s) => ({
-      date: s.fecha, ...(s.hora_real ? { savedAt: s.hora_real } : {}), ...(s.fecha_editada ? { fechaEditada: s.fecha_editada } : {}), day: s.sin_gym ? SIN_GYM_ID : s.dia_id, ...(s.sin_gym || s.dia_id === SIN_GYM_ID ? { sinGym: true } : {}), energy: s.energia || (s.sin_gym ? "" : "normal"), note: s.nota_sesion || "",
+      date: s.fecha, ...(s.hora_real ? { savedAt: s.hora_real } : {}), ...(s.fecha_editada ? { fechaEditada: s.fecha_editada } : {}), day: s.sin_gym ? SIN_GYM_ID : s.dia_id, ...(s.sin_gym || s.dia_id === SIN_GYM_ID ? { sinGym: true } : {}), energy: s.rutina === RUTINA_ID || s.energia === "unica" ? "" : (s.energia || (s.sin_gym ? "" : "normal")), ...(s.rutina ? { rutina: s.rutina } : (s.energia === "unica" ? { rutina: RUTINA_ID } : {})), ...(s.empuje ? { empuje: true } : {}), ...(s.pausa && typeof s.pausa === "object" ? { pausa: s.pausa } : {}), note: s.nota_sesion || "",
       ...(s.gym && s.gym !== HABITUAL_ID && !s.sin_gym ? { gymId: s.gym } : {}),
       ...(Array.isArray(s.adjuntos) && s.adjuntos.length ? { adjuntos: s.adjuntos } : {}),
       logs: Object.fromEntries((s.ejercicios || []).map((e) => {
@@ -2626,7 +2605,7 @@ const DolorGrid = ({ value, onPick }) => {
   );
 };
 
-const AjustesHoja = ({ open, anchor, onClose, dayId, energy, onEnergy, hombro, onHombro, gym, gyms, onGym, notice, sinGym }) => {
+const AjustesHoja = ({ open, anchor, onClose, dayId, energy, onEnergy, hombro, onHombro, gym, gyms, onGym, pausa, sinGym }) => {
   if (!open || typeof document === "undefined") return null;
   const esHombro = !!HOMBRO_DIAS[dayId];
   const molestiaOn = !!(hombro && (hombro.dolor || hombro.molestia));
@@ -2654,20 +2633,29 @@ const AjustesHoja = ({ open, anchor, onClose, dayId, energy, onEnergy, hombro, o
             return <button key={g.id} type="button" role="radio" aria-checked={on} data-gym-id={g.id} onClick={() => onGym && onGym(g.id)} style={chipGym(on)}>{etiquetaGym(g)}</button>;
           })}
         </div>
-        <div data-modo-head style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1, color: C.dim, marginTop: 14 }}>{energy && MODO_INFO[energy] ? MODO_INFO[energy].n : "Modo"}</div>
-        <div className="flex gap-2" role="radiogroup" aria-label="Modo de hoy" style={{ marginTop: 6, flexWrap: "wrap" }}>
-          {MODOS.map((m) => {
-            const on = energy === m;
-            return <button key={m} type="button" role="radio" aria-checked={on} onClick={() => onEnergy && onEnergy(m)} style={{ ...chipGym(on), flex: "1 1 46%" }}>{MODO_INFO[m].n}</button>;
-          })}
-        </div>
-        <div style={{ fontSize: 14, fontWeight: 700, color: C.txt, lineHeight: 1.35, marginTop: 14 }}>{esHombro ? "¿Te sigue doliendo el hombro derecho?" : "¿Con molestia hoy?"}</div>
-        <div data-molestia-panel className="flex gap-2" role="radiogroup" aria-label={esHombro ? "Dolor de hombro" : "Molestia de hoy"} style={{ marginTop: 6 }}>
-          {[[true, "Sí"], [false, "No"]].map(([val, t]) => (
-            <button key={t} type="button" role="radio" aria-checked={molestiaOn === val} onClick={() => elegirMolestia(val)} style={{ ...chipGym(molestiaOn === val), flex: 1 }}>{t}</button>
-          ))}
-        </div>
-        {notice ? <div style={{ marginTop: 12 }}><ReturnNotice {...notice} /></div> : null}
+        {isModo(energy) ? (
+          <>
+            <div data-modo-head style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1, color: C.dim, marginTop: 14 }}>{MODO_INFO[energy].n}</div>
+            <div className="flex gap-2" role="radiogroup" aria-label="Modo de hoy" style={{ marginTop: 6, flexWrap: "wrap" }}>
+              {MODOS.map((m) => {
+                const on = energy === m;
+                return <button key={m} type="button" role="radio" aria-checked={on} onClick={() => onEnergy && onEnergy(m)} style={{ ...chipGym(on), flex: "1 1 46%" }}>{MODO_INFO[m].n}</button>;
+              })}
+            </div>
+            <div style={{ fontSize: 14, fontWeight: 700, color: C.txt, lineHeight: 1.35, marginTop: 14 }}>{esHombro ? "¿Te sigue doliendo el hombro derecho?" : "¿Con molestia hoy?"}</div>
+            <div data-molestia-panel className="flex gap-2" role="radiogroup" aria-label={esHombro ? "Dolor de hombro" : "Molestia de hoy"} style={{ marginTop: 6 }}>
+              {[[true, "Sí"], [false, "No"]].map(([val, t]) => (
+                <button key={t} type="button" role="radio" aria-checked={molestiaOn === val} onClick={() => elegirMolestia(val)} style={{ ...chipGym(molestiaOn === val), flex: 1 }}>{t}</button>
+              ))}
+            </div>
+          </>
+        ) : (
+          <>
+            <div data-modo-head style={{ fontSize: 14, fontWeight: 700, color: C.txt, lineHeight: 1.35, marginTop: 14 }}>Una sola rutina</div>
+            <div style={{ fontSize: 12, color: C.dim, marginTop: 4 }}>Si algo molesta, cambia solo ese ejercicio.</div>
+            <div style={{ marginTop: 12 }}><PausaAviso pausa={pausa} /></div>
+          </>
+        )}
           </>
         )}
       </div>
@@ -2687,11 +2675,27 @@ function horaDeInicio(ts) {
   }
 }
 
-const Session = ({ hombro, dolorInicio, dayId, hist, planHist, energy, logs, setLogs, onFinish, onBack, pauseMode, units, setUnits, gym, gyms, catalogo, onEnergy, onHombro, onGym, sessionNote, setSessionNote, sessionAdj, setSessionAdj, ret, notice, fb, onCambio, onCambioDismiss, onCambioText, inicio }) => {
+const Session = ({ hombro, dolorInicio, dayId, hist, planHist, energy, logs, setLogs, onFinish, onBack, pauseMode, units, setUnits, gym, gyms, catalogo, onEnergy, onHombro, onGym, sessionNote, setSessionNote, sessionAdj, setSessionAdj, ret, notice, fb, onCambio, onCambioDismiss, onCambioText, inicio, pausa, empuje, onEmpuje, extrasIds, onAgregarExtra, onQuitarExtra, yaDijoSi }) => {
   const sin = esSinGym(dayId);
-  const day = useMemo(() => sessionDay(dayId, energy, hist, hombro), [dayId, energy, hombro]); // eslint-disable-line
-  const mode = sin ? "hold" : (pauseMode === "long" ? "recal" : energy === "mala" || energy === "baja" || energy === "relajado" || pauseMode === "short" ? "hold" : "grow");
-  const viewHist = ret && ret.active ? hist : (planHist || hist);
+  const dayBase = useMemo(() => sessionDayFull(dayId, energy, hombro), [dayId, energy, hombro]); // eslint-disable-line
+  const extrasObjs = useMemo(() => {
+    if (sin) return [];
+    const map = Object.fromEntries(extrasDelDia(dayId).map((e) => [e.id, e]));
+    return (extrasIds || []).map((id) => map[id]).filter(Boolean);
+  }, [sin, dayId, extrasIds]);
+  const day = useMemo(() => {
+    if (!dayBase || !extrasObjs.length) return dayBase;
+    return {
+      ...dayBase,
+      ex: [...dayBase.ex, ...extrasObjs],
+      secs: [...dayBase.secs, { t: "Un poco más", note: "Si quieres. Sin carga en la columna.", ids: extrasObjs.map((e) => e.id) }],
+    };
+  }, [dayBase, extrasObjs]);
+  const puedeAgregar = !sin && !!yaDijoSi && !!siguienteExtra(dayId, extrasIds);
+  const legado = isModo(energy);
+  const extra = useMemo(() => planInfo(energy, pausa, hist, dayId, day, empuje), [energy, pausa, hist, dayId, day, empuje]);
+  const mode = sin ? "hold" : (!legado ? "grow" : (pauseMode === "long" ? "recal" : energy === "mala" || energy === "baja" || energy === "relajado" || pauseMode === "short" ? "hold" : "grow"));
+  const viewHist = legado ? (ret && ret.active ? hist : (planHist || hist)) : hist;
   const enOtro = !sin && !!(gym && gym.id && gym.id !== HABITUAL_ID);
   const [sobre, setSobre] = useState({});
   const [ajustes, setAjustes] = useState(false);
@@ -2709,7 +2713,7 @@ const Session = ({ hombro, dolorInicio, dayId, hist, planHist, energy, logs, set
     const ex = byId[id];
     if (!ex) return true;
     const l = norm(logs[id]);
-    const plan = resolverPlan(viewHist, dayId, ex, l.v || "main", mode, gymDeCarta, sin ? [] : gyms, sin ? null : ret).sets;
+    const plan = resolverPlan(viewHist, dayId, ex, l.v || "main", mode, gymDeCarta, sin ? [] : gyms, sin || !legado ? null : ret, sin ? null : extra).sets;
     return plan.length > 0 && l.sets.filter((s) => s && s.done).length >= plan.length;
   };
   const [openIds, setOpenIds] = useState(() => {
@@ -2761,6 +2765,16 @@ const Session = ({ hombro, dolorInicio, dayId, hist, planHist, energy, logs, set
     const t = requestAnimationFrame(() => scrollExIntoView(id));
     return () => cancelAnimationFrame(t);
   }, []); // eslint-disable-line
+  const prevExtras = useRef(0);
+  useEffect(() => {
+    const n = (extrasIds || []).length;
+    if (n <= prevExtras.current) { prevExtras.current = n; return undefined; }
+    const id = extrasIds[n - 1];
+    prevExtras.current = n;
+    setOpenIds((o) => ({ ...o, [id]: true }));
+    const t = requestAnimationFrame(() => scrollExIntoView(id));
+    return () => cancelAnimationFrame(t);
+  }, [extrasIds]);
   const collapseAndAdvance = (id) => {
     const nextId = nextSessionExId(sessionIds, id);
     setOpenIds((o) => afterCompleteOpenIds(o, id, sessionIds));
@@ -2769,7 +2783,7 @@ const Session = ({ hombro, dolorInicio, dayId, hist, planHist, energy, logs, set
   };
   const doneCount = day.ex.filter((e) => {
     const l = norm(logs[e.id]);
-    const plan = resolverPlan(viewHist, dayId, e, l.v || "main", mode, gymDeCarta, sin ? [] : gyms, sin ? null : ret).sets;
+    const plan = resolverPlan(viewHist, dayId, e, l.v || "main", mode, gymDeCarta, sin ? [] : gyms, sin || !legado ? null : ret, sin ? null : extra).sets;
     return plan.length > 0 && l.sets.filter((s) => s && s.done).length >= plan.length;
   }).length;
   const shell = typeof document !== "undefined" ? document.querySelector(".app-shell") : null;
@@ -2795,8 +2809,9 @@ const Session = ({ hombro, dolorInicio, dayId, hist, planHist, energy, logs, set
   return (
     <div className="px-4 pb-4 flex flex-col gap-2" style={{ maxWidth: 480, margin: "0 auto" }}>
       {shell ? createPortal(head, shell) : head}
-      <AjustesHoja open={ajustes} anchor={ancla} onClose={() => setAjustes(false)} dayId={dayId} energy={energy} onEnergy={onEnergy} hombro={hombro} onHombro={onHombro} gym={gymDeCarta} gyms={sin ? [] : gyms} onGym={sin ? null : onGym} notice={sin ? null : notice} sinGym={sin} />
+      <AjustesHoja open={ajustes} anchor={ancla} onClose={() => setAjustes(false)} dayId={dayId} energy={energy} onEnergy={onEnergy} hombro={hombro} onHombro={onHombro} gym={gymDeCarta} gyms={sin ? [] : gyms} onGym={sin ? null : onGym} pausa={sin ? null : pausa} sinGym={sin} />
       <div ref={spacerRef} className="sess-head-spacer" aria-hidden="true" />
+      {!sin && <PausaAviso pausa={pausa} />}
       {day.secs.map((sec, si) => (
         <React.Fragment key={sec.t}>
           <div id={"sec-" + dayId + "-" + si} style={{ marginTop: 10, scrollMarginTop: "calc(var(--sess-head-h, 96px) + 8px)" }}>
@@ -2806,13 +2821,14 @@ const Session = ({ hombro, dolorInicio, dayId, hist, planHist, energy, logs, set
           {sec.ids.map((id) => {
             const ex = byId[id];
             return (
-              <ExCard key={id} ex={ex} dayId={dayId} hist={viewHist} mode={mode} ret={sin ? null : ret} gym={gymDeCarta} gyms={sin ? [] : gyms} catalogo={sin ? {} : catalogo} dolorInicio={dolorInicio} sinEquipo={sin}
+              <ExCard key={id} ex={ex} dayId={dayId} hist={viewHist} mode={mode} ret={sin || !legado ? null : ret} planExtra={sin ? null : extra} gym={gymDeCarta} gyms={sin ? [] : gyms} catalogo={sin ? {} : catalogo} dolorInicio={dolorInicio} sinEquipo={sin}
                 viewU={sobre[id] || (enOtro ? (gym.unidad === "kg" ? "kg" : "lb") : (units[id] || ex.u))}
                 setUnit={(u) => { if (enOtro) setSobre((s) => ({ ...s, [id]: u })); else setUnits({ ...units, [id]: u }); }}
                 open={!!openIds[id]}
                 onToggle={() => setOpenIds((o) => (o[id] ? { ...o, [id]: false } : { [id]: true }))}
                 onCollapse={() => collapseAndAdvance(id)}
                 log={norm(logs[id])} setLog={(l) => setLogs({ ...logs, [id]: l })}
+                onQuitar={ex && ex.extra ? () => onQuitarExtra(id) : null}
                 fb={fb} onCambio={onCambio} onCambioDismiss={onCambioDismiss} onCambioText={onCambioText} />
             );
           })}
@@ -2823,6 +2839,12 @@ const Session = ({ hombro, dolorInicio, dayId, hist, planHist, energy, logs, set
           {sin ? null : <AdHoc dayId={dayId} logs={logs} setLogs={setLogs} units={units} />}
           <NoteField ambito="gym" initial={sessionNote} onCommit={setSessionNote} ph="Nota final de la sesión: cómo te sentiste, dolores, contexto…" files={{ items: sessionAdj, onChange: setSessionAdj, ambito: "gym" }} />
         </div>
+      )}
+      {puedeAgregar && (
+        <button type="button" data-agregar-extra onClick={onAgregarExtra} className="rounded-xl font-bold" style={{ minHeight: 48, fontSize: 15, color: C.acc, background: C.card, border: `1.5px dashed ${C.acc}` }}>+ Agregar otro extra</button>
+      )}
+      {!puedeAgregar && extrasObjs.length > 0 && (
+        <div data-extras-completos style={{ fontSize: 13, lineHeight: "18px", color: C.dim, textAlign: "center" }}>Ya están los extras de este día.</div>
       )}
       <div className="flex items-center gap-2">
         <button type="button" aria-label="Más de la sesión" aria-expanded={masSesion} onClick={() => setMasSesion((s) => !s)} className="rounded-xl" style={{ width: 52, height: 52, flexShrink: 0, fontSize: 22, fontWeight: 800, color: C.mut, background: C.card, border: `1px solid ${C.line}` }}>⋯</button>
@@ -2847,17 +2869,22 @@ const Done = (props) => {
       pauseMode: props.pauseMode,
       sessionNote: props.sessionNote,
       sessionAdj: props.sessionAdj,
+      empuje: props.empuje,
+      pausa: props.pausa,
+      rutina: props.rutina,
     };
   }
-  const { logs, dayId, energy, hombro, pauseMode, sessionNote, sessionAdj } = foto.current;
+  const { logs, dayId, energy, hombro, pauseMode, sessionNote, sessionAdj, empuje, pausa, rutina } = foto.current;
   const sin = esSinGym(dayId);
-  const day = useMemo(() => sessionDay(dayId, energy, hist, hombro), [dayId, energy, hist, hombro]); // eslint-disable-line
+  const day = useMemo(() => sessionDayFull(dayId, energy, hombro), [dayId, energy, hombro]); // eslint-disable-line
+  const legado = isModo(energy);
+  const extra = planInfo(energy, pausa, hist, dayId, day, empuje);
   const [writingId, setWritingId] = useState("");
-  const doneMode = sin ? "hold" : (pauseMode === "long" ? "recal" : energy === "mala" || energy === "baja" || energy === "relajado" || pauseMode === "short" ? "hold" : "grow");
-  const viewHistD = !sin && ret && ret.active ? hist : (planHist || hist);
+  const doneMode = sin ? "hold" : (!legado ? "grow" : (pauseMode === "long" ? "recal" : energy === "mala" || energy === "baja" || energy === "relajado" || pauseMode === "short" ? "hold" : "grow"));
+  const viewHistD = sin || !legado ? hist : (ret && ret.active ? hist : (planHist || hist));
   const gymPlan = sin ? null : gym;
   const gymsPlan = sin ? [] : gyms;
-  const retPlan = sin ? null : ret;
+  const retPlan = sin || !legado ? null : ret;
   const enOtro = !!(gymPlan && gymPlan.id && gymPlan.id !== HABITUAL_ID);
   const vuDe = (ex) => (enOtro ? (gymPlan.unidad === "kg" ? "kg" : "lb") : (units[ex.id] || ex.u));
   const ejercicios = day.ex.map((e) => enNavy(e, gymPlan));
@@ -2865,7 +2892,7 @@ const Done = (props) => {
     const l = norm(logs[ex.id]); const v = l.v || "main";
     const sets = l.sets.filter((s) => s && s.done);
     const onReturn = !!(retPlan && retPlan.active);
-    const res = resolverPlan(viewHistD, dayId, ex, v, doneMode, gymPlan, gymsPlan, retPlan);
+    const res = resolverPlan(viewHistD, dayId, ex, v, doneMode, gymPlan, gymsPlan, retPlan, extra);
     const prev = res.propio ? prevFor(res.hist, dayId, ex, v, gym && gym.id, gyms) : { sets: [], real: false };
     const tPrev = prev.sets.reduce((a, [pw, pr]) => a + score(pw, pr), 0);
     const tNow = sets.filter((s) => s.f !== false).reduce((a, s) => a + score(s.w, s.r), 0);
@@ -2899,12 +2926,14 @@ const Done = (props) => {
   const doneRows = rows.filter((r) => r.sets.length);
   const hechos = ejercicios.filter((ex) => {
     const l = norm(logs[ex.id]); const v = l.v || "main";
-    const plan = resolverPlan(viewHistD, dayId, ex, v, doneMode, gymPlan, gymsPlan, retPlan).sets;
+    const plan = resolverPlan(viewHistD, dayId, ex, v, doneMode, gymPlan, gymsPlan, retPlan, extra).sets;
     return plan.length > 0 && l.sets.filter((s) => s && s.done).length >= plan.length;
   }).length;
   const [winsFijos, setWinsFijos] = useState(null);
   const [animo, setAnimo] = useState(null);
   const [animoOff, setAnimoOff] = useState(false);
+  const [empujeCierre, setEmpujeCierre] = useState(null);
+  const yaDijoSi = props.yaDijoSi === true;
   const savedRef = useRef(null);
   const tzDone = deviceTimeZone();
   const [cuando, setCuando] = useState(() => localInputValue(new Date(), tzDone));
@@ -2920,7 +2949,7 @@ const Done = (props) => {
     regresoNumero: volver ? (volver.hoyEsRegreso ? volver.numeroHoy : volver.pendiente && doneRows.length ? volver.siguienteNumero : 0) : 0,
     marcas: ejercicios.map((ex) => {
       const l = norm(logs[ex.id]); const v = l.v || "main";
-      const res = resolverPlan(viewHistD, dayId, ex, v, doneMode, gymPlan, gymsPlan, retPlan);
+      const res = resolverPlan(viewHistD, dayId, ex, v, doneMode, gymPlan, gymsPlan, retPlan, extra);
       if (!res.propio) return null;
       return winForEx(res.hist, dayId, ex, v, l.sets, vuDe(ex), gymPlan && gymPlan.id, gymsPlan);
     }),
@@ -2930,20 +2959,25 @@ const Done = (props) => {
   const wins = winsFijos || winsVivos;
   const beats = doneRows.filter((r) => r.beat).length;
   const prs = doneRows.filter((r) => r.pr);
-  const buildSession = () => {
+  const buildSession = (empujeValor) => {
     const sello = selloDe(cuando, new Date(), tzDone);
-    const base = { date: sello.date, savedAt: sello.savedAt, day: dayId, ...(energy ? { energy } : {}), ...(hombro ? { hombro } : {}), logs, note: sessionNote, wins, ...(Array.isArray(sessionAdj) && sessionAdj.length ? { adjuntos: sessionAdj } : {}), ...(isAnimo(animo) ? { animo } : {}) };
+    const marca = empujeValor === false ? false : (empujeValor === true || yaDijoSi);
+    const base = { date: sello.date, savedAt: sello.savedAt, day: dayId, ...(energy ? { energy } : {}), ...(rutina ? { rutina } : {}), ...(marca ? { empuje: true } : {}), ...(marcaPausa(pausa) ? { pausa: marcaPausa(pausa) } : {}), ...(hombro ? { hombro } : {}), logs: logsDeCierre(logs, dayId, marca), note: sessionNote, wins, ...(Array.isArray(sessionAdj) && sessionAdj.length ? { adjuntos: sessionAdj } : {}), ...(isAnimo(animo) ? { animo } : {}) };
     if (sin) return { ...base, sinGym: true, day: SIN_GYM_ID };
     return sellarSesion(base, gym && gym.id);
   };
-  const save = async () => {
+  const save = async (empujeValor) => {
     if (guardando.current || status === "ok" || status === "copia") return;
     guardando.current = true;
     setStatus("saving");
-    const sesion = buildSession();
-    if (logsRepetidos(hist, sesion.logs)) {
+    const sesion = buildSession(empujeValor);
+    const firma = firmaLogs(sesion.logs);
+    const repetida = !!(firma && hist.some((s) => s && s.day === sesion.day && firmaLogs(s.logs) === firma));
+    if (repetida) {
       if (onCerrar) onCerrar();
-      setStatus("copia");
+      const dia = String(sesion.date || "").slice(0, 10);
+      const recien = hist.some((s) => s && s.day === sesion.day && String(s.date || "").slice(0, 10) === dia && firmaLogs(s.logs) === firma);
+      setStatus(recien ? "ok" : "copia");
       return;
     }
     if (onMaquinas) onMaquinas(sesion.logs);
@@ -3013,9 +3047,20 @@ const Done = (props) => {
           }} />
         </div>
       )}
+      {!sin && !yaDijoSi && status !== "ok" && status !== "copia" && (
+        <div data-esfuerzo-cierre className="rounded-2xl p-4" style={{ background: C.card, border: `1px solid ${C.line}` }}>
+          <div style={{ fontSize: 15, fontWeight: 700, fontFamily: F.disp }}>{PREGUNTA_EMPUJE}</div>
+          <div style={{ fontSize: 12, color: C.dim, marginTop: 2 }}>Si dices que sí, vuelves al entreno con un ejercicio más. Si no, se guarda así.</div>
+          <div className="flex gap-2" role="radiogroup" aria-label="Esfuerzo al cerrar" style={{ marginTop: 8 }}>
+            {[[true, OPCION_SI], [false, OPCION_NORMAL]].map(([val, t]) => (
+              <button key={t} type="button" role="radio" aria-checked={empujeCierre === val} onClick={() => { setEmpujeCierre(val); if (val === true && props.onVolverConExtra) props.onVolverConExtra(); else if (val === false) save(false); }} className="rounded-xl font-bold" style={{ flex: 1, minHeight: 44, background: empujeCierre === val ? C.card2 : "transparent", border: `1.5px solid ${empujeCierre === val ? C.acc : C.line}`, color: empujeCierre === val ? C.acc : C.txt }}>{t}</button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="flex flex-col gap-2">
         {status !== "ok" && status !== "copia" && <button onClick={onBack} className="rounded-xl font-bold" style={{ minHeight: 48, background: C.card2, color: C.txt, border: `1px solid ${C.line}`, fontSize: 15 }}>← Volver a la sesión</button>}
-        {status !== "ok" && status !== "copia" && <button type="button" data-guardar-sesion disabled={status === "saving"} onClick={save} className="rounded-xl font-bold" style={{ minHeight: 52, background: GRAD, color: C.accText, fontSize: 17, opacity: status === "saving" ? 0.7 : 1 }}>{status === "saving" ? "Guardando…" : "Guardar sesión"}</button>}
+        {status !== "ok" && status !== "copia" && <button type="button" data-guardar-sesion disabled={status === "saving"} onClick={() => save()} className="rounded-xl font-bold" style={{ minHeight: 52, background: GRAD, color: C.accText, fontSize: 17, opacity: status === "saving" ? 0.7 : 1 }}>{status === "saving" ? "Guardando…" : "Guardar sesión"}</button>}
         {status === "copia" && <div data-aviso-copia style={{ textAlign: "center", fontSize: 13, lineHeight: "18px", color: C.mut }}>Ya estaba guardada.</div>}
         {status === "ok" && <div aria-label="Guardado" style={{ textAlign: "center", fontSize: 13, lineHeight: 1, color: C.dim }}>✓</div>}
         {status === "fail" && <Banner tone="err">No se pudo confirmar el guardado. La sesión sigue en este teléfono: vuelve a pulsar Guardar sesión.</Banner>}
@@ -3703,13 +3748,17 @@ export default function App() {
   const [hist, setHist] = useState([]);
   const [dayId, setDayId] = useState(null);
   const [energy, setEnergy] = useState(null);
+  const [empuje, setEmpuje] = useState(false);
+  const [extrasIds, setExtrasIds] = useState([]);
+  const [yaDijoSi, setYaDijoSi] = useState(false);
+  const [rutina, setRutina] = useState("");
   const [hombro, setHombro] = useState(null);
   const [dolorInicio, setDolorInicio] = useState(0);
   const [hombroReg, setHombroReg] = useState(null);
   const [logs, setLogs] = useState({});
   const [pauseMode, setPauseMode] = useState(null);
   const [units, setUnitsRaw] = useState({});
-  const [gyms, setGyms] = useState(() => [asegurarGyms([], [])[0]]);
+  const [gyms, setGyms] = useState(() => asegurarGyms([], []));
   const [catalogo, setCatalogo] = useState({});
   const [gymSel, setGymSel] = useState(HABITUAL_ID);
   const [gymSesion, setGymSesion] = useState(HABITUAL_ID);
@@ -3738,6 +3787,7 @@ export default function App() {
   const volver = useMemo(() => regresoStats(hist, mergeById(SEED_RUNS, trote && trote.runs, "id"), new Date(), deviceTimeZone()), [hist, trote]);
   const todayK = dateKey(new Date());
   const ret = resolveReturn(hist, todayK, regresoUi);
+  const pausa = useMemo(() => estadoPausa(hist, todayK), [hist, todayK]);
   const gap = gapSinceLastGym(hist, todayK);
   const planHist = planningHist(hist, ret);
   const saveRegreso = (next) => { setRegresoUi(next); stSet(RKEY, next); };
@@ -3852,7 +3902,9 @@ export default function App() {
       const d = await stGet(DKEY);
       if (d && d.dayId && d.logs && Object.keys(d.logs).length) {
         startedAtRef.current = d.startedAt || Date.now();
-        setDayId(d.dayId); setEnergy(d.energy || "regular"); setHombro(d.hombro || null); setLogs(d.logs);
+        setDayId(d.dayId); setEnergy(d.rutina === RUTINA_ID ? null : (isModo(d.energy) ? d.energy : null)); setEmpuje(d.empuje === true); setRutina(d.rutina || ""); setHombro(d.hombro || null); setLogs(d.logs);
+        setExtrasIds(Array.isArray(d.extrasIds) ? d.extrasIds : []);
+        setYaDijoSi(d.yaDijoSi === true);
         setGymSesion(d.gymId || HABITUAL_ID);
         setPauseMode(d.pauseMode || null); setSessionNote(d.sessionNote || "");
         setSessionAdj(Array.isArray(d.sessionAdjuntos) ? d.sessionAdjuntos : []);
@@ -3883,6 +3935,10 @@ export default function App() {
     setSessionAdj([]);
     setHombro(null);
     setPauseMode(null);
+    setEmpuje(false);
+    setExtrasIds([]);
+    setYaDijoSi(false);
+    setRutina("");
     setDayId("");
     void stDel(DKEY);
   };
@@ -3892,10 +3948,10 @@ export default function App() {
     clearTimeout(draftT.current);
     draftT.current = setTimeout(() => {
       if (draftCerrado.current) return;
-      stSet(DKEY, { dayId, energy, hombro, logs, pauseMode, gymId: gymSesion, sessionNote, sessionAdjuntos: sessionAdj, startedAt: startedAtRef.current || null });
+      stSet(DKEY, { dayId, energy, hombro, logs, pauseMode, empuje, rutina, extrasIds, yaDijoSi, gymId: gymSesion, sessionNote, sessionAdjuntos: sessionAdj, startedAt: startedAtRef.current || null });
     }, 600);
     return () => clearTimeout(draftT.current);
-  }, [logs, sessionNote, sessionAdj, screen, gymSesion]); // eslint-disable-line
+  }, [logs, sessionNote, sessionAdj, screen, gymSesion, extrasIds, yaDijoSi]); // eslint-disable-line
 
   useEffect(() => {
     if (tab !== "pesas" || screen !== "home") return undefined;
@@ -3930,13 +3986,18 @@ export default function App() {
   };
 
   const doneSetsCount = Object.values(logs || {}).reduce((a, l) => { const n = norm(l); return a + (n.sets || []).filter((x) => x && x.done).length; }, 0);
-  const start = (d, e, h) => {
+  const start = (d, e, h, quiereEmpuje) => {
     if (d === dayId && doneSetsCount > 0) { setScreen("session"); return; }
     if (dayId && doneSetsCount > 0 && d !== dayId) track("sesion_abandonada", { dia: dayId, series_hechas: doneSetsCount });
     const ds = daysSince(lastDateOf(hist, d));
     const rawRet = analyzeReturn(hist, todayK);
     const shown = resolveReturn(hist, todayK, regresoUi);
-    setPauseMode(rawRet.active || shown.active ? null : (ds > 21 ? "long" : ds > 7 ? "short" : null));
+    const legado = isModo(e);
+    setPauseMode(legado ? (rawRet.active || shown.active ? null : (ds > 21 ? "long" : ds > 7 ? "short" : null)) : null);
+    setEmpuje(false);
+    setExtrasIds([]);
+    setYaDijoSi(false);
+    setRutina(legado ? "" : RUTINA_ID);
     draftCerrado.current = false;
     startedAtRef.current = Date.now();
     let hb = null;
@@ -3953,7 +4014,7 @@ export default function App() {
     setHombro(hb);
     setGymSesion(gymSel);
     const vista = ret && ret.active ? hist : (planHist || hist);
-    const daySeed = sessionDay(d, e, hist, hb);
+    const daySeed = sessionDayFull(d, e, hb);
     const seeded = {};
     (daySeed && daySeed.ex || []).forEach((ex) => {
       const variante = varianteDeUltima(vista, d, ex.id, gymSel || HABITUAL_ID, gyms);
@@ -3983,17 +4044,19 @@ export default function App() {
     setTab("pesas");
   };
   const seriesPlanCount = () => {
-    const day = sessionDay(dayId, energy, hist, hombro);
+    const day = sessionDayFull(dayId, energy, hombro);
     if (!day) return 0;
     const sin = esSinGym(dayId);
-    const mode = sin ? "hold" : (pauseMode === "long" ? "recal" : energy === "mala" || energy === "baja" || energy === "relajado" || pauseMode === "short" ? "hold" : "grow");
-    const viewHist = !sin && ret && ret.active ? hist : (planHist || hist);
+    const legado = isModo(energy);
+    const mode = sin ? "hold" : (!legado ? "grow" : (pauseMode === "long" ? "recal" : energy === "mala" || energy === "baja" || energy === "relajado" || pauseMode === "short" ? "hold" : "grow"));
+    const viewHist = legado ? (ret && ret.active ? hist : (planHist || hist)) : hist;
     const gymPlan = sin ? null : gymActivo;
+    const extra = planInfo(energy, pausa, hist, dayId, day, empuje);
     return day.ex.reduce((sum, raw) => {
       const ex = enNavy(raw, gymPlan);
       const l = norm(logs[ex.id]);
       const v = l.v || "main";
-      const plan = resolverPlan(viewHist, dayId, ex, v, mode, gymPlan, sin ? [] : gyms, sin ? null : ret).sets;
+      const plan = resolverPlan(viewHist, dayId, ex, v, mode, gymPlan, sin ? [] : gyms, sin || !legado ? null : ret, sin ? null : extra).sets;
       return sum + (plan ? plan.length : 0);
     }, 0);
   };
@@ -4012,12 +4075,32 @@ export default function App() {
     setGymSesion(gymSel);
     setDayId(SIN_GYM_ID);
     setEnergy(null);
+    setEmpuje(false);
+    setExtrasIds([]);
+    setYaDijoSi(false);
+    setRutina("");
     setLogs({});
     setSessionNote("");
     setSessionAdj([]);
     setScreen("session");
     setTab("pesas");
     track("sesion_iniciada", { dia: SIN_GYM_ID, gym: "" });
+  };
+  const volverConExtra = () => {
+    setEmpuje(true);
+    setYaDijoSi(true);
+    setExtrasIds((ids) => (ids && ids.length ? ids : agregarExtra([], dayId)));
+    setScreen("session");
+  };
+  const agregarOtroExtra = () => setExtrasIds((ids) => agregarExtra(ids, dayId));
+  const quitarExtraDeSesion = (id) => {
+    setExtrasIds((ids) => quitarExtra(ids, id));
+    setLogs((prev) => {
+      if (!prev || !prev[id]) return prev;
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
   };
   const finishSession = () => {
     const duracion_min = startedAtRef.current ? Math.max(0, Math.round((Date.now() - startedAtRef.current) / 60000)) : 0;
@@ -4062,9 +4145,9 @@ export default function App() {
         {screen === "loading" && <div className="p-8 text-center" style={{ color: C.dim, paddingTop: "calc(32px + var(--sat))" }}>Cargando…</div>}
         {tab === "home" && screen !== "loading" && <HomeTab volver={volver} onCorto={() => { const ahora = new Date(); const r = { id: "m" + Date.now(), date: hoyLocal(), savedAt: ahora.toISOString(), km: 0, min: 30, pace: null, re: 0, indoor: false, nota: "Trote corto (jueves de frater)" }; setTrote({ ...trote, runs: [...(trote.runs || []), r], assign: { ...(trote.assign || {}), [r.id]: "corto" } }); track("trote_registrado", { min: 30 }); }} onAnimoRun={(id, v) => { setTrote(animoEnRun(trote, id, v)); track("animo_respuesta", animoEventProps(v, "run")); }} hist={hist} trote={trote} doneSetsCount={doneSetsCount} dayId={dayId} onBegin={beginHoy} onBeginSin={startSinGym} ret={ret} runSug={runHintVisible(runSug, regresoUi) ? runSug : null} fb={fb} onCambio={onCambio} onCambioDismiss={onCambioDismiss} onCambioText={onCambioText} />}
         {tab === "trote" && screen !== "loading" && <TroteTab trote={trote} setTrote={setTrote} hist={hist} prefSel={prefSlot} onPrefUsed={() => setPrefSlot(null)} regresoUi={regresoUi} onHideRun={hideRun} onShowRun={showRun} fb={fb} onCambio={onCambio} onCambioDismiss={onCambioDismiss} onCambioText={onCambioText} />}
-        {tab === "pesas" && screen === "home" && <Home hombroReg={hombroReg} prefDay={prefDay} notice={notice} gyms={gyms} gymId={gymSel} propuesta={propuesta} avisoGym={avisoGym} onElegirGym={elegirGym} onCrearGym={(g) => { const next = guardarListaGyms([...(gyms || []), g]); if (next.some((x) => x.id === g.id)) elegirGym(g.id); }} onEditarGym={(g) => guardarListaGyms((gyms || []).map((x) => (x.id === g.id ? g : x)))} onConfirmarGym={confirmarGym} onDetectarGym={detectarGym} onUbicacionGym={guardarUbicacionGym} ongoing={dayId && doneSetsCount > 0 ? { dayId, count: doneSetsCount } : null} onResume={() => setScreen("session")} troteRef={trote} hist={hist} onStart={start} onStartSin={startSinGym} onDelete={delSession} onEditDate={editGymDate} onImport={(h, t) => { setHist(h); stSet(HKEY, h); const gNext = asegurarGyms(gyms, h); setGyms(gNext); stSet(GYM_KEY, gNext); if (t) { const ht = hydrateTroteFromNotas(t); setTroteRaw(ht); stSet("gymu_trote_v1", ht); } }} msg={homeMsg} fb={fb} onCambio={onCambio} onCambioDismiss={onCambioDismiss} onCambioText={onCambioText} />}
-        {tab === "pesas" && screen === "session" && <Session hombro={hombro} dolorInicio={dolorInicio} dayId={dayId} hist={hist} planHist={planHist} energy={energy} logs={logs} setLogs={setLogs} pauseMode={pauseMode} units={units} setUnits={setUnits} gym={gymActivo} gyms={gyms} catalogo={catalogo} onEnergy={setEnergy} onHombro={setHombro} onGym={(id) => { setGymSesion(id); elegirGym(id); }} sessionNote={sessionNote} setSessionNote={commitSessionNote} sessionAdj={sessionAdj} setSessionAdj={setSessionAdj} ret={ret} notice={notice} onFinish={finishSession} onBack={() => setScreen("home")} fb={fb} onCambio={onCambio} onCambioDismiss={onCambioDismiss} onCambioText={onCambioText} inicio={startedAtRef.current} />}
-        {tab === "pesas" && screen === "done" && <Done volver={volver} hombro={hombro} dayId={dayId} hist={hist} planHist={planHist} energy={energy} logs={logs} pauseMode={pauseMode} sessionNote={sessionNote} setSessionNote={commitSessionNote} sessionAdj={sessionAdj} setSessionAdj={setSessionAdj} units={units} gym={gymActivo} gyms={gyms} onMaquinas={(ls) => {
+        {tab === "pesas" && screen === "home" && <Home hombroReg={hombroReg} prefDay={prefDay} pausa={pausa} gyms={gyms} gymId={gymSel} propuesta={propuesta} avisoGym={avisoGym} onElegirGym={elegirGym} onCrearGym={(g) => { const next = guardarListaGyms([...(gyms || []), g]); if (next.some((x) => x.id === g.id)) elegirGym(g.id); }} onEditarGym={(g) => guardarListaGyms((gyms || []).map((x) => (x.id === g.id ? g : x)))} onConfirmarGym={confirmarGym} onDetectarGym={detectarGym} onUbicacionGym={guardarUbicacionGym} ongoing={dayId && doneSetsCount > 0 ? { dayId, count: doneSetsCount } : null} onResume={() => setScreen("session")} troteRef={trote} hist={hist} onStart={start} onStartSin={startSinGym} onDelete={delSession} onEditDate={editGymDate} onImport={(h, t) => { setHist(h); stSet(HKEY, h); const gNext = asegurarGyms(gyms, h); setGyms(gNext); stSet(GYM_KEY, gNext); if (t) { const ht = hydrateTroteFromNotas(t); setTroteRaw(ht); stSet("gymu_trote_v1", ht); } }} msg={homeMsg} fb={fb} onCambio={onCambio} onCambioDismiss={onCambioDismiss} onCambioText={onCambioText} />}
+        {tab === "pesas" && screen === "session" && <Session hombro={hombro} dolorInicio={dolorInicio} dayId={dayId} hist={hist} planHist={planHist} energy={energy} logs={logs} setLogs={setLogs} pauseMode={pauseMode} units={units} setUnits={setUnits} gym={gymActivo} gyms={gyms} catalogo={catalogo} onEnergy={setEnergy} onHombro={setHombro} onGym={(id) => { setGymSesion(id); elegirGym(id); }} sessionNote={sessionNote} setSessionNote={commitSessionNote} sessionAdj={sessionAdj} setSessionAdj={setSessionAdj} ret={ret} pausa={pausa} empuje={empuje} onEmpuje={setEmpuje} onFinish={finishSession} onBack={() => setScreen("home")} extrasIds={extrasIds} onAgregarExtra={agregarOtroExtra} onQuitarExtra={quitarExtraDeSesion} yaDijoSi={yaDijoSi} fb={fb} onCambio={onCambio} onCambioDismiss={onCambioDismiss} onCambioText={onCambioText} inicio={startedAtRef.current} />}
+        {tab === "pesas" && screen === "done" && <Done volver={volver} hombro={hombro} dayId={dayId} hist={hist} planHist={planHist} energy={energy} empuje={empuje} pausa={pausa} rutina={rutina} logs={logs} setLogs={setLogs} yaDijoSi={yaDijoSi} onVolverConExtra={volverConExtra} pauseMode={pauseMode} sessionNote={sessionNote} setSessionNote={commitSessionNote} sessionAdj={sessionAdj} setSessionAdj={setSessionAdj} units={units} gym={gymActivo} gyms={gyms} onMaquinas={(ls) => {
           if (esSinGym(dayId)) return;
           if (!gymActivo || gymActivo.id === HABITUAL_ID) return;
           const unidades = {};
@@ -4081,7 +4164,7 @@ export default function App() {
           });
           setCatalogo(cat);
           stSet(MAQ_KEY, cat);
-        }} onSaved={(h) => setHist(h)} onCerrar={cerrarBorrador} onHome={() => { setLogs({}); setDayId(""); setHombro(null); setPauseMode(null); setSessionNote(""); setSessionAdj([]); setScreen("home"); }} onBack={() => setScreen("session")} ret={ret} fb={fb} onCambio={onCambio} onCambioDismiss={onCambioDismiss} onCambioText={onCambioText} />}
+        }} onSaved={(h) => setHist(h)} onCerrar={cerrarBorrador} onHome={() => { setLogs({}); setDayId(""); setExtrasIds([]); setYaDijoSi(false); setHombro(null); setPauseMode(null); setSessionNote(""); setSessionAdj([]); setScreen("home"); }} onBack={() => setScreen("session")} ret={ret} fb={fb} onCambio={onCambio} onCambioDismiss={onCambioDismiss} onCambioText={onCambioText} />}
       </div>
       <nav className="app-tabs" aria-label="Secciones" style={{ background: C.card }}>
         {[["home", "HOME"], ["pesas", "GYM"], ["trote", "RUNNING"]].map(([k, l]) => (
