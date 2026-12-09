@@ -6,9 +6,9 @@ const press = { id: "a1", step: 5, rng: [8, 12], type: "weight" };
 const base = [{ w: 130, r: 10 }, { w: 130, r: 10 }, { w: 130, r: 10 }];
 const snap = JSON.stringify(base);
 
-assert.equal(PREGUNTA_EMPUJE, "¿Hoy quieres empujarle un poco más?");
+assert.equal(PREGUNTA_EMPUJE, "¿Hoy quieres meterle más?");
 assert.equal(OPCION_SI, "Sí");
-assert.equal(OPCION_NORMAL, "Hoy normal");
+assert.equal(OPCION_NORMAL, "No");
 
 const quieto = aplicarEmpuje(base, press, { si: false });
 assert.deepEqual(quieto, base);

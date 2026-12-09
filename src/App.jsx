@@ -4,7 +4,7 @@ import { parseNota, applyParsedProtocol, hydrateTroteFromNotas, formatPlanLines,
 import { HOMBRO_KEY, HOMBRO_DIAS, DOLOR_MAX, registrar, semanaRehab, bumpRehab, rehabCatalog, curvaDolor } from "./hombro.js";
 import { MODO_INFO, isModo, capSets } from "./modo.js";
 import { RUTINA_ID, diaUnico, minutosDe } from "./rutina.js";
-import { OPCION_NORMAL, OPCION_SI, PREGUNTA_EMPUJE, aplicarEmpuje, empujePendiente } from "./esfuerzo.js";
+import { OPCION_NORMAL, OPCION_SI, PREGUNTA_EMPUJE, aplicarEmpuje } from "./esfuerzo.js";
 import { agregarExtra, extrasDelDia, logsDeCierre, quitarExtra, siguienteExtra } from "./extras.js";
 import { aplicarPausa, estadoPausa, histParaProgresion, marcaPausa } from "./pausa.js";
 import { ajustarAlStack, anotarPeso, aplicarPausaEnStack, desdeKg, esNavy, pesoDeTrabajo, planEnStack, saltoKg, verPeso } from "./equipo.js";
@@ -324,7 +324,7 @@ function planInfo(energy, pausa, hist, dayId, day, empujeAhora) {
   return {
     legado,
     pausa: legado ? null : (pausa || null),
-    empuje: !legado && (empujeAhora === true || empujePendiente(hist, dayId)),
+    empuje: !legado && empujeAhora === true,
     serieExtraId: !legado && day ? (((day.ex || []).find((e) => e && !e.warm) || {}).id || "") : "",
     timeZone: deviceTimeZone(),
   };
@@ -1275,7 +1275,6 @@ const ReturnNotice = ({ ret, regresoUi, gap, onDismiss, onSkip, onUnskip, onColl
       <div className="flex flex-col gap-1">
         <div className="flex items-center" style={{ gap: 8, minHeight: 22 }}>
           <button type="button" onClick={onReactivate} style={linkBtn(C.acc)}>Reactivar regreso</button>
-          <button type="button" onClick={openPick} style={linkBtn(C.mut)}>elegir nivel</button>
         </div>
         {picker}
       </div>
@@ -2798,6 +2797,17 @@ const Session = ({ hombro, dolorInicio, dayId, hist, planHist, energy, logs, set
       {shell ? createPortal(head, shell) : head}
       <AjustesHoja open={ajustes} anchor={ancla} onClose={() => setAjustes(false)} gym={gymDeCarta} gyms={sin ? [] : gyms} onGym={sin ? null : onGym} pausa={sin ? null : pausa} sinGym={sin} />
       <div ref={spacerRef} className="sess-head-spacer" aria-hidden="true" />
+      {!sin && empuje == null && (
+        <div data-esfuerzo-ask className="rounded-2xl p-3 flex flex-col gap-2" style={{ background: C.card, border: `1px solid ${C.line}` }}>
+          <div style={{ fontSize: 16, fontWeight: 700, fontFamily: F.disp }}>{PREGUNTA_EMPUJE}</div>
+          <div style={{ fontSize: 13, color: C.mut, lineHeight: 1.35 }}>Si dices que sí, solo esta sesión sube un poco: un salto, una rep o una serie. La siguiente vuelve al plan. Si algo duele, anótalo en ese ejercicio.</div>
+          <div className="flex gap-2" role="radiogroup" aria-label="Meterle más">
+            {[[true, OPCION_SI], [false, OPCION_NORMAL]].map(([val, t]) => (
+              <button key={t} type="button" role="radio" onClick={() => onEmpuje(val)} className="rounded-xl font-bold" style={{ flex: 1, minHeight: 44, background: "transparent", border: `1.5px solid ${C.line}`, color: C.txt }}>{t}</button>
+            ))}
+          </div>
+        </div>
+      )}
       {!sin && <PausaAviso pausa={pausa} />}
       {day.secs.map((sec, si) => (
         <React.Fragment key={sec.t}>
@@ -2920,7 +2930,6 @@ const Done = (props) => {
   const [winsFijos, setWinsFijos] = useState(null);
   const [animo, setAnimo] = useState(null);
   const [animoOff, setAnimoOff] = useState(false);
-  const [empujeCierre, setEmpujeCierre] = useState(null);
   const yaDijoSi = props.yaDijoSi === true;
   const savedRef = useRef(null);
   const tzDone = deviceTimeZone();
@@ -2949,7 +2958,7 @@ const Done = (props) => {
   const prs = doneRows.filter((r) => r.pr);
   const buildSession = (empujeValor) => {
     const sello = selloDe(cuando, new Date(), tzDone);
-    const marca = empujeValor === false ? false : (empujeValor === true || yaDijoSi);
+    const marca = empujeValor === false ? false : (empujeValor === true || yaDijoSi || empuje === true);
     const base = { date: sello.date, savedAt: sello.savedAt, day: dayId, ...(energy ? { energy } : {}), ...(rutina ? { rutina } : {}), ...(marca ? { empuje: true } : {}), ...(marcaPausa(pausa) ? { pausa: marcaPausa(pausa) } : {}), ...(hombro ? { hombro } : {}), logs: logsDeCierre(logs, dayId, marca), note: sessionNote, wins, ...(Array.isArray(sessionAdj) && sessionAdj.length ? { adjuntos: sessionAdj } : {}), ...(isAnimo(animo) ? { animo } : {}) };
     if (sin) return { ...base, sinGym: true, day: SIN_GYM_ID };
     return sellarSesion(base, gym && gym.id);
@@ -3033,17 +3042,6 @@ const Done = (props) => {
             setCuando(v);
             if (!fechaTrack.current) { fechaTrack.current = true; track("fecha_elegida", { ambito: "gym" }); }
           }} />
-        </div>
-      )}
-      {!sin && !yaDijoSi && status !== "ok" && status !== "copia" && (
-        <div data-esfuerzo-cierre className="rounded-2xl p-4" style={{ background: C.card, border: `1px solid ${C.line}` }}>
-          <div style={{ fontSize: 15, fontWeight: 700, fontFamily: F.disp }}>{PREGUNTA_EMPUJE}</div>
-          <div style={{ fontSize: 12, color: C.dim, marginTop: 2 }}>Si dices que sí, vuelves al entreno con un ejercicio más. Si no, se guarda así.</div>
-          <div className="flex gap-2" role="radiogroup" aria-label="Esfuerzo al cerrar" style={{ marginTop: 8 }}>
-            {[[true, OPCION_SI], [false, OPCION_NORMAL]].map(([val, t]) => (
-              <button key={t} type="button" role="radio" aria-checked={empujeCierre === val} onClick={() => { setEmpujeCierre(val); if (val === true && props.onVolverConExtra) props.onVolverConExtra(); else if (val === false) save(false); }} className="rounded-xl font-bold" style={{ flex: 1, minHeight: 44, background: empujeCierre === val ? C.card2 : "transparent", border: `1.5px solid ${empujeCierre === val ? C.acc : C.line}`, color: empujeCierre === val ? C.acc : C.txt }}>{t}</button>
-            ))}
-          </div>
         </div>
       )}
       <div className="flex flex-col gap-2">
@@ -3614,7 +3612,6 @@ const HomeTab = ({ volver, onCorto, onAnimoRun, hist, trote, doneSetsCount, dayI
   const sinCulpa = !picked ? lineaSinCulpa(volver, nombre, target.kind === "gym") : "";
   const linea = sinCulpa || lineaHoy({ target, hist, runs, assign, ret, runSug, today, timeZone: tz });
   const [writingId, setWritingId] = useState("");
-  const [cambiar, setCambiar] = useState(false);
   const [sinAsk, setSinAsk] = useState(false);
   const [dolorSin, setDolorSin] = useState(null);
   const siguiendoSin = esSinGym(dayId) && doneSetsCount > 0;
@@ -3635,14 +3632,15 @@ const HomeTab = ({ volver, onCorto, onAnimoRun, hist, trote, doneSetsCount, dayI
   ];
   const Chip = (o) => {
     const on = target.kind === o.kind && target.id === o.id;
+    const hoy = auto.kind === o.kind && auto.id === o.id;
     const done = !!checks[o.id];
     return (
-      <button key={o.kind + o.id} onClick={() => elegir(o.kind, o.id)} className="rounded-xl px-2 font-bold" style={{
+      <button key={o.kind + o.id} data-hoy-opcion={o.id} data-recomendada={hoy ? "1" : "0"} onClick={() => elegir(o.kind, o.id)} className="rounded-xl px-2 font-bold" style={{
         minHeight: 40, fontSize: 11, fontFamily: F.disp, letterSpacing: 0.6, textTransform: "uppercase",
         background: on ? GRAD : C.card,
         color: on ? C.accText : done ? C.dim : C.txt,
-        border: on ? "none" : `1.5px solid ${done ? C.line : C.acc + "55"}`,
-      }}>{done ? "✓ " : ""}{o.label}</button>
+        border: hoy ? `2px solid ${C.good}` : (on ? "none" : `1.5px solid ${done ? C.line : C.acc + "55"}`),
+      }}>{done ? "✓ " : ""}{o.label}{hoy ? " · Hoy toca" : ""}</button>
     );
   };
   const askHome = (() => {
@@ -3681,15 +3679,16 @@ const HomeTab = ({ volver, onCorto, onAnimoRun, hist, trote, doneSetsCount, dayI
             <button type="button" data-sin-gym-empezar disabled={dolorSin === null} onClick={() => onBeginSin({ dolor: dolorSin === true, intensidad: dolorSin ? 1 : 0 })} className="w-full rounded-xl font-bold" style={{ minHeight: 48, marginTop: 8, background: GRAD, color: C.accText, fontSize: 16, opacity: dolorSin === null ? 0.4 : 1 }}>Empezar Sin gym</button>
           </div>
         )}
-        <button type="button" aria-label="Cambiar día" aria-expanded={cambiar} onClick={() => setCambiar((c) => !c)} style={{ alignSelf: "flex-start", minHeight: 32, padding: 0, background: "transparent", color: C.dim, fontSize: 20, fontWeight: 800, letterSpacing: 2 }}>⋯</button>
-        {cambiar && [["GYM", chips.slice(0, 3)], ["RUNNING", chips.slice(3)]].map(([g, list]) => (
-          <div key={g} className="flex items-center gap-2">
-            <span style={{ width: 58, flexShrink: 0, fontSize: 10, fontWeight: 800, fontFamily: F.disp, letterSpacing: 1, color: C.dim }}>{g}</span>
-            <div className="flex gap-1" style={{ flexWrap: "wrap", flex: 1 }}>{list.map(Chip)}</div>
-          </div>
-        ))}
+        <div data-hoy-opciones className="flex flex-col gap-2">
+          {[["GYM", chips.slice(0, 3)], ["RUNNING", chips.slice(3)]].map(([g, list]) => (
+            <div key={g} className="flex items-center gap-2">
+              <span style={{ width: 58, flexShrink: 0, fontSize: 10, fontWeight: 800, fontFamily: F.disp, letterSpacing: 1, color: C.dim }}>{g}</span>
+              <div className="flex gap-1" style={{ flexWrap: "wrap", flex: 1 }}>{list.map(Chip)}</div>
+            </div>
+          ))}
+        </div>
       </div>
-      {cambiar && fraterHoy(today, tz) && target.kind === "gym" && !target.continue && (() => {
+      {fraterHoy(today, tz) && target.kind === "gym" && !target.continue && (() => {
         const hecho = runs.some((r) => assign[r.id] === "corto" && dateKey(r.date, tz) === dateKey(today, tz));
         return (
           <div data-frater className="rounded-2xl p-3 flex flex-col gap-2" style={{ background: C.card, border: `1.5px dashed ${C.acc}88` }}>
@@ -3980,7 +3979,7 @@ export default function App() {
     if (d === dayId && doneSetsCount > 0) { setScreen("session"); return; }
     if (dayId && doneSetsCount > 0 && d !== dayId) track("sesion_abandonada", { dia: dayId, series_hechas: doneSetsCount });
     setPauseMode(null);
-    setEmpuje(false);
+    setEmpuje(null);
     setExtrasIds([]);
     setYaDijoSi(false);
     setRutina(esSinGym(d) ? "" : RUTINA_ID);

@@ -1,12 +1,12 @@
-/* La pregunta se hace al cerrar. Si dice que sí, la siguiente sesión
-   del mismo día lleva un extra chico. No reescribe lo ya hecho. */
+/* La pregunta se hace al empezar. Si dice que sí, SOLO esta sesión
+   sube un poco. La siguiente vuelve al plan. No reescribe lo ya hecho. */
 
 import { sessionHasWork } from "./regreso.js";
 import { esSinGym } from "./sinGym.js";
 
-export const PREGUNTA_EMPUJE = "¿Hoy quieres empujarle un poco más?";
+export const PREGUNTA_EMPUJE = "¿Hoy quieres meterle más?";
 export const OPCION_SI = "Sí";
-export const OPCION_NORMAL = "Hoy normal";
+export const OPCION_NORMAL = "No";
 
 function enSalto(w, step) {
   const n = Number(w) || 0;

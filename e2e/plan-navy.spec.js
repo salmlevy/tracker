@@ -88,12 +88,6 @@ test("día C en Navy: la prensa no pasa de 190 kg y el gif es el de la máquina"
   if (info.project.name === "iphone-14-dark-webkit") await page.screenshot({ path: "/opt/cursor/artifacts/plan-c8-gif-oscuro.png" });
   await page.locator("[data-gif-grande]").click({ position: { x: 8, y: 8 } });
 
-  await page.locator("[data-serie-check]").first().click();
-  await page.getByRole("button", { name: "Terminar sesión" }).click();
-  await page.locator("[data-esfuerzo-cierre]").getByRole("radio", { name: "Sí" }).click();
-  await expect(page.locator(".sess-head")).toBeVisible();
-  await expect(page.locator("[data-ex-id='c6']")).toBeVisible();
-  await expect(page.locator("[data-agregar-extra]")).toBeVisible();
-  if (info.project.name === "iphone-14-light-chromium") await page.screenshot({ path: "/opt/cursor/artifacts/plan-extra-claro.png" });
-  if (info.project.name === "iphone-14-dark-chromium") await page.screenshot({ path: "/opt/cursor/artifacts/plan-extra-oscuro.png" });
+  await page.locator("[data-esfuerzo-ask]").getByRole("radio", { name: "No" }).click();
+  await expect(page.locator("[data-esfuerzo-ask]")).toHaveCount(0);
 });

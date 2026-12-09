@@ -34,31 +34,31 @@ async function encuadrar(page, card) {
   });
 }
 
-test("al empezar no pregunta el esfuerzo y al cerrar sí", async ({ page }, info) => {
+test("al empezar pregunta si meterle más y al cerrar ya no", async ({ page }, info) => {
   await page.goto("/");
   await page.locator("[data-tab='pesas']").click();
   await expect(page.locator("[data-gym-id='gym-technogym']")).toContainText("Navy");
   await page.getByRole("button", { name: /Push/ }).click();
   await expect(page.locator("[data-esfuerzo-ask]")).toHaveCount(0);
-  await expect(page.locator("[data-esfuerzo-cierre]")).toHaveCount(0);
   await expect(page.locator("[data-hombro-ask]")).toHaveCount(0);
   await expect(page.locator("[data-molestia-ask]")).toHaveCount(0);
   await page.getByRole("button", { name: "Empezar Push" }).click();
   await expect(page.locator(".sess-head")).toBeVisible();
-  await expect(page.locator("[data-esfuerzo-cierre]")).toHaveCount(0);
-  await page.locator("[data-serie-check]").first().click();
-  await page.getByRole("button", { name: "Terminar sesión" }).click();
-  const ask = page.locator("[data-esfuerzo-cierre]");
+  const ask = page.locator("[data-esfuerzo-ask]");
   await expect(ask).toBeVisible();
-  await expect(ask).toContainText("empujarle");
+  await expect(ask).toContainText("meterle más");
   if (info.project.name === "iphone-14-light-webkit") {
-    await page.screenshot({ path: "/opt/cursor/artifacts/esfuerzo-cierre-iphone14.png" });
+    await page.screenshot({ path: "/opt/cursor/artifacts/esfuerzo-inicio-iphone14.png" });
   }
   if (info.project.name === "iphone-14-dark-webkit") {
-    await page.screenshot({ path: "/opt/cursor/artifacts/esfuerzo-cierre-iphone14-oscuro.png" });
+    await page.screenshot({ path: "/opt/cursor/artifacts/esfuerzo-inicio-iphone14-oscuro.png" });
   }
-  await ask.getByRole("radio", { name: "Hoy normal" }).click();
-  await expect(page.locator("[data-extras]")).toHaveCount(0);
+  await ask.getByRole("radio", { name: "No" }).click();
+  await expect(ask).toHaveCount(0);
+  await page.locator("[data-serie-check]").first().click();
+  await page.getByRole("button", { name: "Terminar sesión" }).click();
+  await expect(page.locator("[data-esfuerzo-ask]")).toHaveCount(0);
+  await page.locator("[data-guardar-sesion]").click();
   await expect(page.getByLabel("Guardado")).toBeVisible();
   const guardado = await page.evaluate(() => JSON.parse(localStorage.getItem("trk_gymu_history_v1") || "[]"));
   expect(guardado[guardado.length - 1].empuje).toBeUndefined();
