@@ -23,6 +23,7 @@ export const DAYS = {
       { id: "a9", n: "Extensión Polea", lbl: "stack", u: "lb", step: 4, rng: [12, 15], cues: ["Codos pegados al torso", "Abre la cuerda al final", "Salto de +4 lbs"], prev: [[42,13],[42,13],[42,13]], alt: { n: "Patada de Tríceps DB", lbl: "× mano", factor: 0.4 } },
       { id: "a10", n: "Fondos Asistidos", lbl: "asistencia", u: "kg", step: 5, rng: [6, 10], type: "assist", cues: ["Torso ligeramente al frente", "Codos hacia atrás", "Menos asistencia = progreso"], prev: [[31.8,7],[27.2,7],[22.7,7]], alt: { n: "Fondos en banco", lbl: "reps", factor: 0 } },
       { id: "a11", n: "Push-ups (rodillas)", lbl: "reps", u: "lb", type: "body", rng: [6, 12], cues: ["Rodillas apoyadas, cadera en línea", "Manos elevadas", "Core apretado"], prev: [[0,8],[0,8],[0,8]], alt: { n: "Push-ups", lbl: "reps", factor: 1 } },
+      { id: "a14", n: "Tríceps sobre la cabeza", lbl: "stack", u: "kg", step: 2.5, rng: [10, 15], nota: "hazlo sentado con la espalda apoyada", cues: ["Extensión en polea baja con cuerda", "Sentado en banco con respaldo, de espaldas a la polea", "Codos apuntan al techo", "hazlo sentado con la espalda apoyada"], prev: [[12.5,12],[12.5,12],[12.5,12],[12.5,12]], alt: { n: "Extensión sobre la cabeza con mancuerna", lbl: "mancuerna", factor: 0.8 } },
     ],
   },
   B: {

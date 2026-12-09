@@ -31,6 +31,10 @@ wB2-alt.gif — curl isométrico sentado con banda. Cuadro nuevo.
 wC1-alt.gif — apriete de glúteo acostado, sin peso. Cuadro nuevo.
 wC2.gif — extensión de rodilla sentada, sin disco. Cuadro nuevo.
 wC2-alt.gif — empuje del pie contra el piso, sentado. Cuadro nuevo.
+wRotE.gif — rotación externa isométrica: codo al costado, dorso de la mano contra el marco, sin peso. Cuadro nuevo.
+wRotE-alt.gif — la misma rotación externa, sentado con la espalda en el respaldo. Cuadro nuevo.
+wRotI.gif — rotación interna isométrica: palma contra el marco, sin peso. Cuadro nuevo.
+wRotI-alt.gif — la misma rotación interna, sentado con la espalda en el respaldo. Cuadro nuevo.
 El catálogo v1.1.0 no trae esos isométricos. wA1 usa pectorals/isometric-chest-squeeze.gif
 y wC1 usa glutes/low-glute-bridge-on-floor.gif, que sí son ese gesto. Los cuadros nuevos
 imitan el estilo (figura anatómica gris, músculo en rojo, 360×360, fondo blanco) y no

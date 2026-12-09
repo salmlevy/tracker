@@ -59,12 +59,71 @@ const ESC = iso({
   },
 });
 
+function rotacion(externa) {
+  const id = externa ? "wRotE" : "wRotI";
+  const nombre = externa ? "Rotación externa en el marco" : "Rotación interna en el marco";
+  const empuje = externa
+    ? "Empuja el dorso de la mano hacia afuera"
+    : "Empuja la palma hacia adentro";
+  return iso({
+    id,
+    n: nombre,
+    lbl: "segundos",
+    rng: [20, 30],
+    nSets: 2,
+    maxSets: 2,
+    cues: [
+      "De pie, sin peso y sin carga en la columna",
+      "Codo pegado al costado, a 90°",
+      empuje,
+      "Presión moderada, sin dolor",
+      "20 a 30 segundos, y lo mismo del otro lado",
+    ],
+    prev: [[0, 25], [0, 25]],
+    alt: {
+      n: nombre.replace("en el marco", "sentado"),
+      lbl: "segundos",
+      type: "time",
+      factor: 0,
+      cues: [
+        "Sentado, espalda en el respaldo, sin peso",
+        "Codo pegado al costado, a 90°",
+        empuje,
+        "La columna no hace fuerza",
+      ],
+    },
+  });
+}
+
+function facePullLigero() {
+  const src = rehabEx().a12r;
+  return {
+    ...src,
+    n: "Face pull en polea (ligero)",
+    nSets: 2,
+    maxSets: 2,
+    warm: true,
+    rehab: false,
+    fresh: true,
+    cues: [
+      "Polea a la altura del pecho, o un poco más abajo",
+      "Jala la cuerda hacia la cara",
+      "Codos más altos que las muñecas",
+      "Ligero: es calentamiento",
+    ],
+  };
+}
+
 const CALOR = {
   A: [
     pared(),
     ESC,
+    rotacion(true),
+    rotacion(false),
     iso({
       id: "wA1",
+      nSets: 1,
+      maxSets: 1,
       n: "Apretón de pecho sentado",
       lbl: "segundos",
       cues: [
@@ -72,7 +131,7 @@ const CALOR = {
         "Empuja una palma contra la otra y aguanta",
         "Hombros abajo, sin peso",
       ],
-      prev: [[0, 20], [0, 20]],
+      prev: [[0, 20]],
       alt: {
         n: "Empuje de pecho contra la pared",
         lbl: "segundos",
@@ -87,6 +146,8 @@ const CALOR = {
     }),
     iso({
       id: "wA2",
+      nSets: 1,
+      maxSets: 1,
       n: "Empuje de tríceps sentado",
       lbl: "segundos",
       cues: [
@@ -94,7 +155,7 @@ const CALOR = {
         "Empuja el asiento hacia abajo y aguanta",
         "Hombros lejos de las orejas, sin peso extra",
       ],
-      prev: [[0, 20], [0, 20]],
+      prev: [[0, 20]],
       alt: {
         n: "Extensión de tríceps contra la pared",
         lbl: "segundos",
@@ -107,10 +168,13 @@ const CALOR = {
         ],
       },
     }),
+    facePullLigero(),
   ],
   B: [
     pared(),
     ESC,
+    rotacion(true),
+    rotacion(false),
     iso({
       id: "wB1",
       n: "Remo isométrico sentado",
@@ -206,9 +270,25 @@ const CALOR = {
   ],
 };
 
-/* Series de trabajo para quedar cerca de 50 min, más el calentamiento. */
+/* Push aprobado para el preview: 22 series de trabajo, unos 43-50 min
+   más el calentamiento. Pull y Legs no cambian. a2, a8 y a9 siguen en
+   el catálogo para el historial; no entran en el día salvo el pec deck
+   cuando hoy duelen los fondos. */
+const PUSH = [
+  { t: "Pecho", note: "Cada uno solo. 2 min entre series.", ids: [["a1", 4], ["a6", 3]], descanso: 120 },
+  { t: "Hombro", note: "Solo. 2 min entre series.", ids: [["a3", 3]], descanso: 120 },
+  { t: "Par", note: "Alterna una serie de cada uno. 60 s al terminar el par. La 5.ª de laterales va sola.", ids: [["a5", 5], ["a14", 4]], descanso: 60, par: "laterales-triceps" },
+  { t: "Fondos", note: "Solo. 2 min entre series. Si duele, toca Duele y hoy pasa a Pec Deck.", ids: [["a10", 3]], descanso: 120 },
+];
+
+const NOMBRE_PUSH = {
+  a1: "Chest press",
+  a6: "Press inclinado 30°",
+  a3: "Press de hombro sentado",
+  a5: "Elevaciones laterales sentado",
+};
+
 const TRABAJO = {
-  A: [["a1", 4], ["a2", 4], ["a6", 4], ["a3", 4], ["a5", 4], ["a8", 4], ["a9", 4], ["a10", 4]],
   B: [["b1", 4], ["b2", 4], ["b4", 4], ["b3", 3], ["b10", 3], ["b5", 3], ["b6", 4], ["b7", 3], ["b9", 3]],
   C: [["c1", 4], ["c2", 4], ["c3", 4], ["c4", 4], ["c8", 3], ["c5", 3], ["c11", 3], ["c12", 3], ["c9", 3]],
 };
@@ -228,27 +308,62 @@ function catalogo() {
   return map;
 }
 
+function armarEjercicio(byId, id, n, extra) {
+  const src = byId[id];
+  if (!src) return null;
+  const cues = (src.cues || []).slice();
+  if (id === "a5" && !cues.some((c) => /sentado/i.test(c))) cues.unshift("Sentado, espalda en el respaldo");
+  const nota = id === "a10"
+    ? "Baja solo hasta que el brazo quede paralelo al piso; si molesta el hombro o la clavícula, cambia a pec deck"
+    : src.nota;
+  if (id === "a10" && !cues.some((c) => /paralelo al piso/i.test(c))) cues.unshift(nota);
+  return {
+    ...src,
+    n: NOMBRE_PUSH[id] || src.n,
+    cues,
+    nota,
+    nSets: n,
+    maxSets: n,
+    ...extra,
+  };
+}
+
 export function diaUnico(dayId) {
   const base = DAYS[dayId];
   if (!base) return base;
   const byId = catalogo();
   const warm = (CALOR[dayId] || []).map((ex) => ({ ...ex }));
-  const work = (TRABAJO[dayId] || []).map(([id, n]) => {
-    const src = byId[id];
-    if (!src) return null;
-    return { ...src, nSets: n, maxSets: n };
-  }).filter(Boolean);
   const secs = [{
     t: "Calentamiento",
     note: "Unos 8 a 10 min. Sin peso y sin carga en la columna. Activa el hombro y lo de hoy.",
     ids: warm.map((e) => e.id),
   }];
-  work.forEach((ex) => {
-    const tit = GRUPO[ex.id] || "Trabajo";
-    const last = secs[secs.length - 1];
-    if (last && last.t === tit) last.ids.push(ex.id);
-    else secs.push({ t: tit, ids: [ex.id] });
-  });
+  let work;
+  if (dayId === "A") {
+    work = [];
+    PUSH.forEach((sec) => {
+      const ids = [];
+      sec.ids.forEach(([id, n]) => {
+        const ex = armarEjercicio(byId, id, n, { descanso: sec.descanso, par: sec.par || "" });
+        if (!ex) return;
+        work.push(ex);
+        ids.push(ex.id);
+      });
+      if (ids.length) secs.push({ t: sec.t, note: sec.note, ids, par: sec.par || "" });
+    });
+  } else {
+    work = (TRABAJO[dayId] || []).map(([id, n]) => {
+      const src = byId[id];
+      if (!src) return null;
+      return { ...src, nSets: n, maxSets: n };
+    }).filter(Boolean);
+    work.forEach((ex) => {
+      const tit = GRUPO[ex.id] || "Trabajo";
+      const last = secs[secs.length - 1];
+      if (last && last.t === tit) last.ids.push(ex.id);
+      else secs.push({ t: tit, ids: [ex.id] });
+    });
+  }
   return {
     ...base,
     secs,
@@ -256,6 +371,33 @@ export function diaUnico(dayId) {
     modo: null,
     molestia: false,
     rutina: RUTINA_ID,
+  };
+}
+
+/* Solo esta sesión. El historial de a10 y de a2 no se toca. */
+export function conDolorEnFondos(day, duele) {
+  if (!day || !duele) return day;
+  if (!day.ex.some((e) => e.id === "a10")) return day;
+  const src = catalogo().a2;
+  if (!src) return day;
+  const pec = {
+    ...src,
+    nSets: 3,
+    maxSets: 3,
+    rng: [10, 15],
+    porDolor: "a10",
+    nota: "Hoy, en lugar de los fondos, porque marcaste dolor.",
+    descanso: 120,
+    par: "",
+  };
+  return {
+    ...day,
+    ex: day.ex.map((e) => (e.id === "a10" ? pec : e)),
+    secs: day.secs.map((s) => ({
+      ...s,
+      ids: s.ids.map((id) => (id === "a10" ? "a2" : id)),
+      note: s.ids.includes("a10") ? "Hoy es Pec Deck, 3×10-15, porque los fondos duelen. 2 min entre series." : s.note,
+    })),
   };
 }
 
@@ -267,8 +409,33 @@ export function minutosDe(day) {
   const warm = exs.filter((e) => e.warm);
   const work = exs.filter((e) => !e.warm);
   const sets = (e) => e.nSets || (e.prev && e.prev.length) || 3;
-  const cal = warm.reduce((t, e) => t + 0.35 + sets(e) * 0.85, 0);
-  const job = work.length * 0.5 + work.reduce((t, e) => t + sets(e), 0) * 1.5;
+  const cal = warm.reduce((t, e) => t + 0.35 + sets(e) * (esIsometrico(e) ? 0.85 : 0.7), 0);
+  const conDescanso = work.some((e) => e.descanso);
+  let job;
+  if (!conDescanso) job = work.length * 0.5 + work.reduce((t, e) => t + sets(e), 0) * 1.5;
+  else {
+    const vistos = new Set();
+    job = 0;
+    work.forEach((e) => {
+      if (vistos.has(e.id)) return;
+      if (e.par) {
+        const otro = work.find((x) => x.par === e.par && x.id !== e.id);
+        vistos.add(e.id);
+        if (otro) vistos.add(otro.id);
+        const a = sets(e);
+        const b = otro ? sets(otro) : 0;
+        const rondas = Math.min(a, b);
+        const sueltas = Math.abs(a - b);
+        const pausa = (e.descanso || 60) / 60;
+        job += rondas * (0.65 * (otro ? 2 : 1) + pausa);
+        job += sueltas * (0.65 + pausa);
+        job += 0.4;
+      } else {
+        vistos.add(e.id);
+        job += sets(e) * (0.65 + (e.descanso || 120) / 60) + 0.3;
+      }
+    });
+  }
   return {
     calentamiento: Math.round(cal * 10) / 10,
     trabajo: Math.round(job * 10) / 10,

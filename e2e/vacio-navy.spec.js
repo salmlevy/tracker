@@ -40,10 +40,11 @@ test("navegador limpio: Navy en kg, sin culpa, y el día A con un solo peso", as
       });
       return out;
     });
-    expect(pesos.length).toBeGreaterThanOrEqual(4);
+    expect(pesos.length).toBeGreaterThanOrEqual(3);
     expect(new Set(pesos).size).toBe(1);
     await expect(card.getByRole("button", { name: /Variante:/ })).toHaveCount(0);
-    for (const serie of ["S1", "S2", "S3", "S4"]) await expect(card.getByText(serie, { exact: true })).toBeVisible();
+    for (const serie of ["S1", "S2", "S3"]) await expect(card.getByText(serie, { exact: true })).toBeVisible();
+    await expect(card.getByText("S4", { exact: true })).toHaveCount(0);
   };
 
   const alTitulo = async (id) => {

@@ -16,7 +16,9 @@ for (const d of ["A", "B", "C"]) {
   assert.ok(r.ex.every((e) => e.maxSets === 2));
   const n = estimateMin(dayForModo(DAYS[d], d, "normal"));
   assert.ok(n >= 45 && n <= 50, `${d} normal ${n}`);
-  assert.equal(dayForModo(DAYS[d], d, "espartano").ex.length, DAYS[d].ex.length);
+  const enSecs = DAYS[d].secs.flatMap((s) => s.ids);
+  assert.equal(dayForModo(DAYS[d], d, "espartano").ex.length, new Set(enSecs).size);
+  enSecs.forEach((id) => assert.ok(full.has(id), d + " " + id));
 }
 assert.deepEqual(capSets([1, 2, 3, 4], { maxSets: 2 }), [1, 2]);
 assert.deepEqual(capSets([1, 2, 3], {}), [1, 2, 3]);

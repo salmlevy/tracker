@@ -86,7 +86,7 @@ const PATRON_DE = {
   a2: "apertura", a7: "apertura",
   a3: "press vertical", a3r: "press vertical",
   a4: "elevacion lateral", a5: "elevacion lateral", a5r: "elevacion lateral", a13r: "elevacion lateral",
-  a8: "extension triceps", a9: "extension triceps",
+  a8: "extension triceps", a9: "extension triceps", a14: "extension triceps",
   b1: "jalon vertical", b1r: "jalon vertical", b5: "jalon vertical", b10: "jalon vertical", b10r: "jalon vertical",
   b2: "remo", b2r: "remo", b3: "remo", b3r: "remo", b4: "remo", b4r: "remo",
   b6: "curl", b7: "curl", b8: "curl",

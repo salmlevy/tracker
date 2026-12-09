@@ -12,6 +12,7 @@ export const ALT_CUES = {
   a8: ["Sentado, mancuerna detrás de la cabeza", "Codos apuntan al techo y no se abren", "Lumbar apoyada en el respaldo"],
   a9: ["Tronco apoyado en el banco", "Codo fijo, estira el antebrazo atrás", "No gires el hombro para ayudar"],
   a10: ["Manos en el banco, pies cerca", "Baja poco, con los codos hacia atrás", "Hombros lejos de las orejas"],
+  a14: ["Sentado, una mancuerna detrás de la cabeza", "Codos apuntan al techo y no se abren", "La espalda sigue apoyada en el respaldo"],
   a11: ["Cuerpo en línea, de puntas de pie", "Baja el pecho con control", "Si pincha el hombro, vuelve a las rodillas"],
   b1: ["Polea alta, brazos casi rectos", "Arco hacia abajo hasta el muslo", "Lumbar quieta, sin arquear"],
   b2: ["Pecho apoyado en el pad", "Jala al abdomen y aprieta escápulas", "No empujes con la lumbar"],

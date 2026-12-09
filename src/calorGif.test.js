@@ -20,6 +20,11 @@ for (const dayId of ["A", "B", "C"]) {
   const warm = diaUnico(dayId).ex.filter((e) => e.warm);
   assert.ok(warm.length >= 4, dayId);
   for (const ex of warm) {
+    if (ex.id === "a12r") {
+      assert.equal(previewSrc(ex, "main"), null, "face pull sin un gif de otro gesto");
+      anotar(dayId + " " + ex.id + " alt", previewSrc(ex, "alt"));
+      continue;
+    }
     anotar(dayId + " " + ex.id, previewSrc(ex, "main"));
     anotar(dayId + " " + ex.id + " alt", previewSrc({ ...ex, alt: ex.alt }, "alt"));
     assert.notEqual(previewSrc(ex, "main"), previewSrc(ex, "alt"), ex.id);

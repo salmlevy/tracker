@@ -5,7 +5,7 @@ import { diaDeSesion } from "./escala.js";
 import { rehabEx } from "./hombro.js";
 import { CLIPS_CDN, previewSrc } from "./clips.js";
 import {
-  MODOS_RETIRADOS, catalogoHistorial, diaUnico, esIsometrico, minutosDe, sesionLegible, tieneCargaAxial,
+  MODOS_RETIRADOS, catalogoHistorial, conDolorEnFondos, diaUnico, esIsometrico, minutosDe, sesionLegible, tieneCargaAxial,
 } from "./rutina.js";
 
 assert.deepEqual(MODOS_RETIRADOS, ["relajado", "normal", "intermedio", "espartano"]);
@@ -19,35 +19,84 @@ for (const id of ["A", "B", "C"]) {
   const warm = day.ex.filter((e) => e.warm);
   assert.ok(warm.length >= 3, id);
   warm.forEach((e) => {
-    assert.equal(esIsometrico(e), true, e.n);
+    if (e.id !== "a12r") assert.equal(esIsometrico(e), true, e.n);
     assert.equal(tieneCargaAxial(e), false, e.n);
     assert.ok(e.alt && e.alt.n, e.id + " se puede cambiar solo ese");
     assert.equal(tieneCargaAxial({ n: e.alt.n, cues: e.alt.cues }), false, e.alt.n);
   });
   day.ex.forEach((e) => assert.equal(tieneCargaAxial(e), false, e.id));
-  day.ex.forEach((e) => assert.ok(e.nSets >= 2, e.id + " no puede quedar en una sola serie"));
+  day.ex.forEach((e) => {
+    const minimo = e.id === "wA1" || e.id === "wA2" ? 1 : 2;
+    assert.ok(e.nSets >= minimo, e.id + " series " + e.nSets);
+  });
   const ids = day.ex.map((e) => e.id);
   assert.equal(new Set(ids).size, ids.length, id + " sin repetidos");
-  assert.equal(ids.some((x) => /r$/.test(x) && x !== "wEsc" && !x.startsWith("w")), false);
+  assert.equal(ids.some((x) => /r$/.test(x) && x !== "wEsc" && x !== "a12r" && !x.startsWith("w")), false);
   assert.equal(ids.includes("a1r") || ids.includes("b1r") || ids.includes("a5r"), false);
   const min = minutosDe(day);
-  assert.ok(min.calentamiento >= 8 && min.calentamiento <= 10, id + " calentamiento " + min.calentamiento);
-  assert.ok(min.trabajo >= 48 && min.trabajo <= 54, id + " trabajo " + min.trabajo);
-  assert.ok(min.total >= 56 && min.total <= 64, id + " total " + min.total);
+  const topeCalor = id === "C" ? 10 : 13;
+  assert.ok(min.calentamiento >= 8 && min.calentamiento <= topeCalor, id + " calentamiento " + min.calentamiento);
+  if (id === "A") {
+    assert.ok(min.trabajo >= 43 && min.trabajo <= 50, id + " trabajo " + min.trabajo);
+    assert.ok(min.total >= 51 && min.total <= 60, id + " total " + min.total);
+  } else {
+    assert.ok(min.trabajo >= 48 && min.trabajo <= 54, id + " trabajo " + min.trabajo);
+    assert.ok(min.total >= 56 && min.total <= 64, id + " total " + min.total);
+  }
   day.ex.filter((e) => e.warm).forEach((e) => {
     const src = previewSrc(e, "main");
     const alt = previewSrc(e, "alt");
-    assert.ok(src && /\.gif/.test(src), e.id + " sin gif de calentamiento");
-    assert.ok(alt && alt !== src, e.id + " la variante queda sin gif");
-    assert.equal(/dumbbell-side-lying|cable-rear-delt-row-with-rope/.test(src), false, e.id);
+    if (e.id === "a12r") {
+      assert.equal(src, null, "el face pull no usa un gif de otro gesto");
+      assert.ok(e.yt, "face pull sin video");
+    } else {
+      assert.ok(src && /\.gif/.test(src), e.id + " sin gif de calentamiento");
+      assert.equal(/dumbbell-side-lying|cable-rear-delt-row-with-rope/.test(src || ""), false, e.id);
+    }
+    assert.ok(alt && /\.gif/.test(alt) && alt !== src, e.id + " la variante queda sin gif");
   });
 }
 assert.equal(previewSrc(diaUnico("A").ex.find((e) => e.id === "wA1"), "main"), CLIPS_CDN + "pectorals/isometric-chest-squeeze.gif");
 assert.equal(previewSrc(diaUnico("C").ex.find((e) => e.id === "wC1"), "main"), CLIPS_CDN + "glutes/low-glute-bridge-on-floor.gif");
 assert.equal(previewSrc(diaUnico("A").ex.find((e) => e.id === "h4"), "main"), "/previews/h4.gif");
 
-assert.equal(diaUnico("A").ex.some((e) => e.id === "a1"), true);
-assert.equal(diaUnico("A").ex.some((e) => e.id === "a2"), true);
+const trabajo = (id) => diaUnico(id).ex.filter((e) => !e.warm).map((e) => [e.id, e.nSets]);
+assert.deepEqual(trabajo("A"), [["a1", 4], ["a6", 3], ["a3", 3], ["a5", 5], ["a14", 4], ["a10", 3]]);
+assert.equal(trabajo("A").reduce((t, [, n]) => t + n, 0), 22);
+assert.deepEqual(trabajo("B"), [["b1", 4], ["b2", 4], ["b4", 4], ["b3", 3], ["b10", 3], ["b5", 3], ["b6", 4], ["b7", 3], ["b9", 3]]);
+assert.deepEqual(trabajo("C"), [["c1", 4], ["c2", 4], ["c3", 4], ["c4", 4], ["c8", 3], ["c5", 3], ["c11", 3], ["c12", 3], ["c9", 3]]);
+const push = diaUnico("A");
+assert.equal(push.ex.some((e) => e.id === "a1"), true);
+assert.equal(push.ex.some((e) => e.id === "a2" || e.id === "a8" || e.id === "a9"), false);
+assert.equal(push.ex.find((e) => e.id === "a12r").warm, true);
+assert.equal(push.ex.find((e) => e.id === "wRotE").nSets, 2);
+assert.equal(push.ex.find((e) => e.id === "wRotI").nSets, 2);
+assert.deepEqual(push.ex.find((e) => e.id === "wRotE").rng, [20, 30]);
+assert.match(push.ex.find((e) => e.id === "wRotE").cues.join(" "), /dorso de la mano/);
+assert.match(push.ex.find((e) => e.id === "wRotI").cues.join(" "), /palma hacia adentro/);
+assert.equal(push.ex.find((e) => e.id === "wA1").nSets, 1);
+assert.equal(push.ex.find((e) => e.id === "wA2").nSets, 1);
+assert.equal(diaUnico("B").ex.filter((e) => e.id === "wRotE" || e.id === "wRotI").length, 2);
+assert.equal(diaUnico("C").ex.some((e) => e.id === "wRotE"), false);
+const a10 = push.ex.find((e) => e.id === "a10");
+assert.equal(a10.nota, "Baja solo hasta que el brazo quede paralelo al piso; si molesta el hombro o la clavícula, cambia a pec deck");
+assert.equal(esIsometrico(push.ex.find((e) => e.id === "a12r")), false);
+const a14 = push.ex.find((e) => e.id === "a14");
+assert.equal(a14.nota, "hazlo sentado con la espalda apoyada");
+assert.equal(a14.u, "kg");
+assert.equal(a14.prev[0][0], 12.5);
+assert.deepEqual(a14.rng, [10, 15]);
+assert.equal(previewSrc(a14, "main"), CLIPS_CDN + "triceps/cable-overhead-triceps-extension-rope-attachment.gif");
+assert.equal(push.secs.find((s) => s.t === "Par").ids.join(), "a5,a14");
+const pec = conDolorEnFondos(push, true);
+assert.deepEqual(pec.ex.filter((e) => !e.warm).map((e) => e.id), ["a1", "a6", "a3", "a5", "a14", "a2"]);
+assert.equal(pec.ex.find((e) => e.id === "a2").n, "Pec Deck");
+assert.equal(pec.ex.find((e) => e.id === "a2").nSets, 3);
+assert.deepEqual(pec.ex.find((e) => e.id === "a2").rng, [10, 15]);
+assert.equal(conDolorEnFondos(push, false), push);
+assert.equal(DAYS.A.ex.some((e) => e.id === "a2"), true);
+assert.equal(DAYS.A.ex.some((e) => e.id === "a8"), true);
+assert.equal(DAYS.A.ex.some((e) => e.id === "a9"), true);
 assert.equal(diaUnico("B").ex.some((e) => e.id === "b5"), true);
 assert.equal(diaUnico("C").ex.some((e) => e.id === "c1"), true);
 assert.equal(diaUnico("C").ex.some((e) => e.id === "c8"), true);
