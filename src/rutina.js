@@ -4,7 +4,7 @@
 
 import { DAYS } from "./dias.js";
 import { rehabEx } from "./hombro.js";
-import { esCargaAxial } from "./gyms.js";
+import { LB2KG, esCargaAxial } from "./gyms.js";
 import { MODOS } from "./modo.js";
 
 export const RUTINA_ID = "unica";
@@ -267,13 +267,41 @@ const CALOR = {
         ],
       },
     }),
+    {
+      id: "wC3",
+      n: "Sentadilla sin peso",
+      lbl: "sin peso",
+      u: "lb",
+      type: "body",
+      step: 1,
+      rng: [10, 10],
+      nSets: 1,
+      maxSets: 1,
+      warm: true,
+      nota: "Sin peso. Cuando salga fácil y sin dolor, pasamos a mancuerna al pecho",
+      cues: [
+        "Sin peso y sin barra en la espalda",
+        "Baja hasta donde la lumbar siga cómoda",
+        "Sin peso. Cuando salga fácil y sin dolor, pasamos a mancuerna al pecho",
+      ],
+      prev: [[0, 10]],
+      alt: {
+        n: "Zancada corta sin peso",
+        lbl: "reps",
+        type: "body",
+        factor: 0,
+        cues: [
+          "Un paso corto, sin peso",
+          "El tronco no se inclina sobre la rodilla",
+          "Si molesta la zona lumbar, quédate en este paso",
+        ],
+      },
+    },
   ],
 };
 
-/* Push aprobado para el preview: 22 series de trabajo, unos 43-50 min
-   más el calentamiento. Pull y Legs no cambian. a2, a8 y a9 siguen en
-   el catálogo para el historial; no entran en el día salvo el pec deck
-   cuando hoy duelen los fondos. */
+/* Push aprobado para el preview: 22 series de trabajo. a2, a8 y a9 siguen
+   en el catálogo; no entran en el día salvo el pec deck si hoy duelen los fondos. */
 const PUSH = [
   { t: "Pecho", note: "Cada uno solo. 2 min entre series.", ids: [["a1", 4], ["a6", 3]], descanso: 120 },
   { t: "Hombro", note: "Solo. 2 min entre series.", ids: [["a3", 3]], descanso: 120 },
@@ -288,9 +316,40 @@ const NOMBRE_PUSH = {
   a5: "Elevaciones laterales sentado",
 };
 
+/* Legs + Core. Sin barra en la espalda. c6, c7, c9, c10 y c11 siguen en
+   el catálogo para el historial y no entran en el día. */
+const LEGS = [
+  { t: "Prensa", note: "Solo. 2 min entre series.", ids: [["c1", 3]], descanso: 120 },
+  { t: "Zancada", note: "Sin peso, hacia atrás. 75 s entre series.", ids: [["c13", 2]], descanso: 75 },
+  { t: "Pantorrilla", note: "En la prensa, con pausa abajo. 75 s.", ids: [["c8", 3]], descanso: 75 },
+  { t: "Par", note: "Alterna una serie de cada uno. 75 s al terminar el par.", ids: [["c2", 3], ["c3", 3]], descanso: 75, par: "curl-extension" },
+  { t: "Glúteo", note: "Solo. 90 s entre series.", ids: [["c4", 3]], descanso: 90 },
+  { t: "Abductor", note: "75 s entre series.", ids: [["c5", 2]], descanso: 75 },
+  { t: "Core", note: "Rueda o body saw, las mismas series. 60 s.", ids: [["c14", 3]], descanso: 60 },
+  { t: "Plancha lateral", note: "Por lado. 45 s.", ids: [["c15", 2]], descanso: 45 },
+  { t: "Pallof", note: "Por lado. 45 s.", ids: [["c12", 2]], descanso: 45 },
+  { t: "Crunch", note: "Ligero y corto. 45 s.", ids: [["c16", 2]], descanso: 45 },
+];
+
+const RANGO_LEGS = {
+  c2: [10, 15],
+  c3: [10, 15],
+  c4: [10, 15],
+  c8: [10, 15],
+  c12: [10, 12],
+};
+
+const NOTA_LEGS = {
+  c1: "Lumbar pegada al respaldo. Baja profundo.",
+  c8: "Pausa abajo, sin rebote.",
+  c13: "Sin peso. Da el paso hacia atrás.",
+  c14: "Cuando salgan 3×12 limpias, pasa al recorrido completo. Si el dolor pasa de 3/10, vuelve un nivel.",
+  c15: "Empieza en rodillas o en los pies, según cómo se sienta.",
+  c16: "Ligero y con poco recorrido. Si molesta la espalda, se quita.",
+};
+
 const TRABAJO = {
   B: [["b1", 4], ["b2", 4], ["b4", 4], ["b3", 3], ["b10", 3], ["b5", 3], ["b6", 4], ["b7", 3], ["b9", 3]],
-  C: [["c1", 4], ["c2", 4], ["c3", 4], ["c4", 4], ["c8", 3], ["c5", 3], ["c11", 3], ["c12", 3], ["c9", 3]],
 };
 
 const GRUPO = {
@@ -315,17 +374,39 @@ function armarEjercicio(byId, id, n, extra) {
   if (id === "a5" && !cues.some((c) => /sentado/i.test(c))) cues.unshift("Sentado, espalda en el respaldo");
   const nota = id === "a10"
     ? "Baja solo hasta que el brazo quede paralelo al piso; si molesta el hombro o la clavícula, cambia a pec deck"
-    : src.nota;
+    : (NOTA_LEGS[id] || src.nota);
   if (id === "a10" && !cues.some((c) => /paralelo al piso/i.test(c))) cues.unshift(nota);
+  const rng = RANGO_LEGS[id] || src.rng;
+  const prev = id === "c12"
+    ? [[12.5 / LB2KG, 10], [12.5 / LB2KG, 10]]
+    : src.prev;
   return {
     ...src,
     n: NOMBRE_PUSH[id] || src.n,
     cues,
     nota,
+    rng,
+    prev,
+    arranqueKg: id === "c12" ? 12.5 : src.arranqueKg,
     nSets: n,
     maxSets: n,
     ...extra,
   };
+}
+
+/* Si la última carga real quedó por encima del arranque y con pocas reps,
+   la primera sesión de este plan baja a ese peso. Una carga ya más baja sigue su historial. */
+export function planArranque(fuente, ex) {
+  const kg = Number(ex && ex.arranqueKg);
+  if (!(kg > 0) || !Array.isArray(fuente) || !fuente.length) return null;
+  const filas = fuente.map((p) => (Array.isArray(p) ? p : [p && p.w, p && p.r]));
+  const minR = Math.min(...filas.map((p) => Number(p[1]) || 0));
+  const maxW = Math.max(...filas.map((p) => Number(p[0]) || 0));
+  const maxKg = ex.u === "kg" ? maxW : maxW * LB2KG;
+  const lo = ex.rng ? Number(ex.rng[0]) || 0 : 0;
+  if (!(maxKg > kg + 0.4) || !(minR < lo)) return null;
+  const w = ex.u === "kg" ? kg : kg / LB2KG;
+  return filas.map(() => [w, lo]);
 }
 
 export function diaUnico(dayId) {
@@ -339,9 +420,10 @@ export function diaUnico(dayId) {
     ids: warm.map((e) => e.id),
   }];
   let work;
-  if (dayId === "A") {
+  const bloques = dayId === "A" ? PUSH : dayId === "C" ? LEGS : null;
+  if (bloques) {
     work = [];
-    PUSH.forEach((sec) => {
+    bloques.forEach((sec) => {
       const ids = [];
       sec.ids.forEach(([id, n]) => {
         const ex = armarEjercicio(byId, id, n, { descanso: sec.descanso, par: sec.par || "" });
@@ -451,8 +533,12 @@ export function esIsometrico(ex) {
 
 export function tieneCargaAxial(ex) {
   if (!ex) return false;
-  const txt = [ex.n, ...(ex.cues || []), ex.alt && ex.alt.n, ...((ex.alt && ex.alt.cues) || [])].join(" ");
-  return esCargaAxial(txt) || AXIAL.test(txt);
+  const txt = [ex.n, ...(ex.cues || []), ex.nota, ex.alt && ex.alt.n, ...((ex.alt && ex.alt.cues) || [])].filter(Boolean).join(" ");
+  const axial = esCargaAxial(txt) || AXIAL.test(txt);
+  if (!axial) return false;
+  const conCarga = /con barra|barbell|con disco|press militar|overhead press|peso muerto|deadlift|good morning/i.test(txt);
+  if (!conCarga && /sin peso/i.test(txt) && /sentadilla/i.test(txt)) return false;
+  return true;
 }
 
 /* Nombres para leer sesiones viejas (modos, rehab, calentamiento nuevo). */

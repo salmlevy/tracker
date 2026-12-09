@@ -711,7 +711,8 @@ test("multigym: selector, sugerencia editable y gym cercano con confirmación", 
   await expect(prensa.locator("[data-sugerencia]")).toHaveCount(0);
   await expect(pesoP).toHaveValue("110");
   const axial = await page.locator("[data-ex-id]").evaluateAll((els) => els.map((el) => (el.textContent || "").toLowerCase()).join("\n"));
-  expect(/sentadilla|peso muerto|press militar|good morning/.test(axial)).toBe(false);
+  const sinCorporal = axial.replaceAll("sentadilla sin peso", "");
+  expect(/sentadilla|peso muerto|press militar|good morning/.test(sinCorporal)).toBe(false);
 });
 
 async function sinDesborde(page) {
@@ -906,11 +907,39 @@ test("día C en Navy: la sesión pasada es la de ese gym, no la de EW", async ({
   const pasada2 = c2.locator("[data-sesion-pasada]");
   await expect(pasada2).toContainText("38.5×11");
   await expect(c2.locator("[data-set-input='peso']")).toHaveValue("37.5");
-  for (const serie of ["S1", "S2", "S3", "S4"]) await expect(c2.getByText(serie, { exact: true })).toBeVisible();
+  for (const serie of ["S1", "S2", "S3"]) await expect(c2.getByText(serie, { exact: true })).toBeVisible();
+  await expect(c2.getByText("S4", { exact: true })).toHaveCount(0);
   await expect(c2.locator("[data-sugerencia]")).toHaveCount(0);
   await scrollAboveTabs(page, pasada2);
   expect(overlap(await pasada2.boundingBox(), await page.locator(".sess-head").boundingBox())).toBe(false);
   expect(overlap(await pasada2.boundingBox(), await page.locator(".app-tabs").boundingBox())).toBe(false);
+});
+
+test("legs: par, rueda o body saw, y los gif nuevos", async ({ page }) => {
+  test.setTimeout(90000);
+  await page.goto("/");
+  await page.locator("[data-tab='pesas']").click();
+  await page.getByRole("button", { name: /Legs/ }).click();
+  await page.getByRole("button", { name: "Empezar Legs + Core" }).click();
+  await page.locator("[data-esfuerzo-ask]").getByRole("radio", { name: "No" }).click();
+  const ids = await page.locator("[data-ex-id]").evaluateAll((els) => els.map((el) => el.getAttribute("data-ex-id")));
+  expect(ids.filter((id) => !["h4", "wEsc", "wC1", "wC2", "wC3"].includes(id))).toEqual(["c1", "c13", "c8", "c2", "c3", "c4", "c5", "c14", "c15", "c12", "c16"]);
+  await expect(page.locator("[data-ex-id='wC3']")).toContainText("Sin peso. Cuando salga fácil y sin dolor");
+  await expect(page.locator("[data-seccion='Par']")).toContainText("75 s");
+  const curl = page.locator("[data-ex-id='c2'] [data-gif-mini] img");
+  await curl.scrollIntoViewIfNeeded();
+  await expect(curl).toHaveAttribute("src", /lever-lying-leg-curl\.gif/);
+  const rueda = page.locator("[data-ex-id='c14']");
+  await rueda.scrollIntoViewIfNeeded();
+  await expect(rueda.locator("[data-gif-mini] img")).toHaveAttribute("src", /wheel-rollerout\.gif/);
+  await rueda.getByRole("radio", { name: "Body saw" }).click();
+  await expect(rueda.locator("[data-gif-mini] img")).toHaveAttribute("src", /roller-body-saw\.gif/);
+  await expect(rueda).toContainText("3×12");
+  await expect(page.locator("[data-ex-id='c15']")).toContainText("rodillas o en los pies");
+  await expect(page.locator("[data-ex-id='c16']")).toContainText("Ligero y con poco recorrido");
+  await expect(page.locator("[data-ex-id='c16'] [data-gif-mini] img")).toHaveAttribute("src", /cable-kneeling-crunch\.gif/);
+  await expect(page.locator("[data-ex-id='c11']")).toHaveCount(0);
+  await expect(page.locator("[data-ex-id='c9']")).toHaveCount(0);
 });
 
 test("día A en Navy: el press sigue en polea y rompecocos ya no está en el día", async ({ page }, info) => {
@@ -1312,7 +1341,8 @@ test("un borrador con modo abre la rutina única y conserva las series", async (
   await expect(c1.getByRole("button", { name: /Variante:/ })).toHaveCount(0);
   await c1.getByRole("button", { name: "Más", exact: true }).click();
   await expect(c1.getByRole("button", { name: /Variante:/ })).toHaveCount(0);
-  for (const serie of ["S1", "S2", "S3", "S4"]) await expect(c1.getByText(serie, { exact: true })).toBeVisible();
+  for (const serie of ["S1", "S2", "S3"]) await expect(c1.getByText(serie, { exact: true })).toBeVisible();
+  await expect(c1.getByText("S4", { exact: true })).toHaveCount(0);
 });
 
 test("sin gym: empezar sin gym, anotar, marcar y guardar en la meta", async ({ page }, info) => {

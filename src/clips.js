@@ -77,6 +77,16 @@ export const CLIPS = {
   "c12~alt": "abs/band-vertical-pallof-press.gif",
   c9: "abs/weighted-front-plank.gif",
   "c9~alt": "abs/kneeling-plank-tap-shoulder-male.gif",
+  c13: "glutes/dumbbell-rear-lunge.gif",
+  "c13~alt": "glutes/forward-lunge-male.gif",
+  c14: "abs/wheel-rollerout.gif",
+  "c14~alt": "abs/band-assisted-wheel-rollerout.gif",
+  "c14~rueda": "abs/wheel-rollerout.gif",
+  "c14~saw": "abs/roller-body-saw.gif",
+  c15: "abs/side-bridge-v-2.gif",
+  "c15~alt": "abs/bodyweight-incline-side-plank.gif",
+  c16: "abs/cable-kneeling-crunch.gif",
+  "c16~alt": "abs/cable-seated-crunch.gif",
   c10: "abs/reverse-crunch.gif",
   "c10~flat": "abs/reverse-crunch.gif",
   "c10~dec10": "abs/decline-crunch.gif",
@@ -207,6 +217,8 @@ export const CALOR_CLIPS = {
   "wC1~alt": "/previews/wC1-alt.gif",
   wC2: "/previews/wC2.gif",
   "wC2~alt": "/previews/wC2-alt.gif",
+  wC3: "quads/squat-to-overhead-reach.gif",
+  "wC3~alt": "quads/split-squats.gif",
 };
 Object.assign(CLIPS, CALOR_CLIPS);
 

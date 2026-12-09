@@ -5,7 +5,7 @@ import { diaDeSesion } from "./escala.js";
 import { rehabEx } from "./hombro.js";
 import { CLIPS_CDN, previewSrc } from "./clips.js";
 import {
-  MODOS_RETIRADOS, catalogoHistorial, conDolorEnFondos, diaUnico, esIsometrico, minutosDe, sesionLegible, tieneCargaAxial,
+  MODOS_RETIRADOS, catalogoHistorial, conDolorEnFondos, diaUnico, esIsometrico, minutosDe, planArranque, sesionLegible, tieneCargaAxial,
 } from "./rutina.js";
 
 assert.deepEqual(MODOS_RETIRADOS, ["relajado", "normal", "intermedio", "espartano"]);
@@ -19,14 +19,14 @@ for (const id of ["A", "B", "C"]) {
   const warm = day.ex.filter((e) => e.warm);
   assert.ok(warm.length >= 3, id);
   warm.forEach((e) => {
-    if (e.id !== "a12r") assert.equal(esIsometrico(e), true, e.n);
+    if (e.id !== "a12r" && e.id !== "wC3") assert.equal(esIsometrico(e), true, e.n);
     assert.equal(tieneCargaAxial(e), false, e.n);
     assert.ok(e.alt && e.alt.n, e.id + " se puede cambiar solo ese");
     assert.equal(tieneCargaAxial({ n: e.alt.n, cues: e.alt.cues }), false, e.alt.n);
   });
   day.ex.forEach((e) => assert.equal(tieneCargaAxial(e), false, e.id));
   day.ex.forEach((e) => {
-    const minimo = e.id === "wA1" || e.id === "wA2" ? 1 : 2;
+    const minimo = e.id === "wA1" || e.id === "wA2" || e.id === "wC3" ? 1 : 2;
     assert.ok(e.nSets >= minimo, e.id + " series " + e.nSets);
   });
   const ids = day.ex.map((e) => e.id);
@@ -64,7 +64,30 @@ const trabajo = (id) => diaUnico(id).ex.filter((e) => !e.warm).map((e) => [e.id,
 assert.deepEqual(trabajo("A"), [["a1", 4], ["a6", 3], ["a3", 3], ["a5", 5], ["a14", 4], ["a10", 3]]);
 assert.equal(trabajo("A").reduce((t, [, n]) => t + n, 0), 22);
 assert.deepEqual(trabajo("B"), [["b1", 4], ["b2", 4], ["b4", 4], ["b3", 3], ["b10", 3], ["b5", 3], ["b6", 4], ["b7", 3], ["b9", 3]]);
-assert.deepEqual(trabajo("C"), [["c1", 4], ["c2", 4], ["c3", 4], ["c4", 4], ["c8", 3], ["c5", 3], ["c11", 3], ["c12", 3], ["c9", 3]]);
+assert.deepEqual(trabajo("C"), [["c1", 3], ["c13", 2], ["c8", 3], ["c2", 3], ["c3", 3], ["c4", 3], ["c5", 2], ["c14", 3], ["c15", 2], ["c12", 2], ["c16", 2]]);
+const legs = diaUnico("C");
+assert.equal(legs.ex.some((e) => ["c6", "c7", "c9", "c10", "c11"].includes(e.id)), false);
+assert.equal(DAYS.C.ex.some((e) => e.id === "c11"), true);
+assert.equal(DAYS.C.ex.some((e) => e.id === "c6"), true);
+assert.equal(DAYS.C.ex.some((e) => e.id === "c9"), true);
+assert.equal(legs.ex.find((e) => e.id === "wC3").nota, "Sin peso. Cuando salga fácil y sin dolor, pasamos a mancuerna al pecho");
+assert.equal(legs.ex.find((e) => e.id === "wC3").nSets, 1);
+assert.equal(legs.ex.find((e) => e.id === "c1").nota, "Lumbar pegada al respaldo. Baja profundo.");
+assert.equal(legs.ex.find((e) => e.id === "c16").nota, "Ligero y con poco recorrido. Si molesta la espalda, se quita.");
+assert.equal(legs.ex.find((e) => e.id === "c16").fresh, true);
+assert.equal(legs.ex.find((e) => e.id === "c14").elegir, true);
+assert.equal(legs.secs.find((s) => s.par === "curl-extension").ids.join(), "c2,c3");
+assert.equal(previewSrc(legs.ex.find((e) => e.id === "c14"), "main"), CLIPS_CDN + "abs/wheel-rollerout.gif");
+assert.equal(previewSrc(legs.ex.find((e) => e.id === "c14"), "main", "saw"), CLIPS_CDN + "abs/roller-body-saw.gif");
+assert.equal(previewSrc(legs.ex.find((e) => e.id === "c15"), "main"), CLIPS_CDN + "abs/side-bridge-v-2.gif");
+assert.equal(previewSrc(legs.ex.find((e) => e.id === "c16"), "main"), CLIPS_CDN + "abs/cable-kneeling-crunch.gif");
+assert.equal(previewSrc(legs.ex.find((e) => e.id === "c13"), "main"), CLIPS_CDN + "glutes/dumbbell-rear-lunge.gif");
+assert.equal(previewSrc(legs.ex.find((e) => e.id === "c2"), "main"), CLIPS_CDN + "hamstrings/lever-lying-leg-curl.gif");
+assert.equal(legs.ex.find((e) => e.id === "c12").arranqueKg, 12.5);
+assert.deepEqual(planArranque([[33.07, 7], [33.07, 7]], legs.ex.find((e) => e.id === "c12")).map((p) => Math.round(p[0] * 0.45359237 * 10) / 10), [12.5, 12.5]);
+assert.equal(planArranque([[20, 12], [20, 12]], legs.ex.find((e) => e.id === "c12")), null);
+const minC = minutosDe(legs);
+assert.ok(minC.total >= 58 && minC.total <= 64, "legs total " + minC.total);
 const push = diaUnico("A");
 assert.equal(push.ex.some((e) => e.id === "a1"), true);
 assert.equal(push.ex.some((e) => e.id === "a2" || e.id === "a8" || e.id === "a9"), false);

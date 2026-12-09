@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { parseNota, applyParsedProtocol, hydrateTroteFromNotas, formatPlanLines, planIsEmpty } from "./parseNota.js";
 import { HOMBRO_KEY, HOMBRO_DIAS, DOLOR_MAX, registrar, semanaRehab, bumpRehab, rehabCatalog, curvaDolor } from "./hombro.js";
 import { MODO_INFO, isModo, capSets } from "./modo.js";
-import { RUTINA_ID, conDolorEnFondos, diaUnico, minutosDe } from "./rutina.js";
+import { RUTINA_ID, conDolorEnFondos, diaUnico, minutosDe, planArranque } from "./rutina.js";
 import { OPCION_NORMAL, OPCION_SI, PREGUNTA_EMPUJE, aplicarEmpuje } from "./esfuerzo.js";
 import { agregarExtra, extrasDelDia, logsDeCierre, quitarExtra, siguienteExtra } from "./extras.js";
 import { aplicarPausa, estadoPausa, histParaProgresion, marcaPausa } from "./pausa.js";
@@ -202,6 +202,10 @@ function planFor(hist, dayId, ex, v, mode, gymId, gyms, gym) {
     return Array.from({ length: n }, () => ({ w: 0, r: lo }));
   }
   let fuente = prev.sets || [];
+  if (prev.historial) {
+    const bajado = planArranque(fuente, ex);
+    if (bajado) fuente = bajado;
+  }
   if (!prev.historial && fuente.length) {
     const uno = pesoDeTrabajo(fuente, type);
     if (uno) {
@@ -2198,6 +2202,17 @@ const ExCard = ({ ex, dayId, hist, mode, open, onToggle, onCollapse, log, setLog
         </div>
         {!sinEquipo && subMaq ? <div data-maquina-linea style={{ fontSize: 13, fontWeight: 600, color: C.mut, lineHeight: "18px", marginTop: 2 }}>{subMaq}</div> : null}
         {compMaq ? <div style={{ fontSize: 13, color: C.mut }}>{compMaq}</div> : null}
+        {ex.elegir && ex.opts ? (
+          <div data-alternativa className="flex gap-2" role="radiogroup" aria-label="Alternativa" style={{ marginTop: 8 }}>
+            {ex.opts.map((o) => {
+              const on = opt === o.id;
+              return (
+                <button key={o.id} type="button" role="radio" aria-checked={on} onClick={(e) => { e.stopPropagation(); if (o.id !== opt) { track("ejercicio_cambiado", { ex: ex.id, dia: dayId, opcion: o.id }); setLog(sellar({ ...log, v, opt: o.id })); } }}
+                  className="rounded-xl font-bold" style={{ flex: 1, minHeight: 44, fontSize: 14, color: on ? C.accText : C.txt, background: on ? C.acc : "transparent", border: `1.5px solid ${on ? C.acc : C.line}` }}>{o.n}</button>
+              );
+            })}
+          </div>
+        ) : null}
         {ex.id === "a10" && onMarcarDolor ? (
           <button type="button" data-dolor-a10 onClick={(e) => { e.stopPropagation(); onMarcarDolor(true); }} className="rounded-xl font-bold" style={{ marginTop: 8, minHeight: 44, padding: "0 12px", fontSize: 14, color: C.txt, background: "transparent", border: `1.5px solid ${C.line}` }}>Duele</button>
         ) : null}

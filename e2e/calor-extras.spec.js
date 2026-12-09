@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 const CALOR = {
   Push: ["h4", "wEsc", "wRotE", "wRotI", "wA1", "wA2"],
   Pull: ["h4", "wEsc", "wRotE", "wRotI", "wB1", "wB2"],
-  "Legs + Core": ["h4", "wEsc", "wC1", "wC2"],
+  "Legs + Core": ["h4", "wEsc", "wC1", "wC2", "wC3"],
 };
 
 async function empezar(page, nombre) {

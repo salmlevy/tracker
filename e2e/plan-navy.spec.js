@@ -69,7 +69,8 @@ test("día C en Navy: la prensa no pasa de 190 kg y el gif es el de la máquina"
   expect(mostrado % 10).toBe(0);
   await expect(c1.locator("[data-gif-mini] img")).toHaveAttribute("src", /lever-horizontal-one-leg-press\.gif/);
   await expect.poll(async () => c1.locator("[data-gif-mini] img").evaluate((el) => (el.complete && el.naturalWidth) || 0), { timeout: 15000 }).toBeGreaterThan(0);
-  for (const serie of ["S1", "S2", "S3", "S4"]) await expect(c1.getByText(serie, { exact: true })).toBeVisible();
+  for (const serie of ["S1", "S2", "S3"]) await expect(c1.getByText(serie, { exact: true })).toBeVisible();
+  await expect(c1.getByText("S4", { exact: true })).toHaveCount(0);
   await expect(c1.locator("[data-pasos]")).toHaveCount(0);
   await expect(c1.getByRole("button", { name: /Variante:/ })).toHaveCount(0);
   if (info.project.name === "iphone-14-light-chromium") await page.screenshot({ path: "/opt/cursor/artifacts/plan-c1-claro.png" });

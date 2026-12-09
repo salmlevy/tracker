@@ -96,6 +96,7 @@ const PATRON_DE = {
   c4: "core", c5: "abduccion", c6: "abduccion", c11: "abduccion",
   c8: "gemelos",
   c12: "core", b9: "core", b11: "core", a10: "core", a11: "core", c9: "core",
+  c13: "prensa", c14: "core", c15: "core", c16: "core",
 };
 
 export function patronDe(exId) {
