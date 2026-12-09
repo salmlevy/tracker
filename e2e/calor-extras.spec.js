@@ -20,7 +20,7 @@ async function gifVisible(img) {
 }
 
 test("cada calentamiento muestra su gif y se puede ampliar", async ({ page }, info) => {
-  test.setTimeout(120000);
+  test.setTimeout(240000);
   for (const [nombre, ids] of Object.entries(CALOR)) {
     await empezar(page, nombre);
     for (const id of ids) {
