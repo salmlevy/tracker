@@ -99,11 +99,11 @@ test("sí vuelve a la sesión con el extra, el más suma y la cruz quita", async
   await expect(page.locator("[data-agregar-extra]")).toBeVisible();
   await alinear(page, "a4");
   const peso = a4.locator("[data-set-input='peso']").first();
-  await expect(peso).toHaveValue("30");
-  await peso.fill("35");
+  await expect(peso).toHaveValue("12.5");
+  await peso.fill("15");
   await peso.blur();
   await a4.getByRole("button", { name: "Listo serie 1" }).click();
-  await expect(a4).toContainText("35");
+  await expect(a4).toContainText("15");
   await page.getByRole("button", { name: "Terminar sesión" }).click();
   await expect(page.locator("[data-esfuerzo-cierre]")).toHaveCount(0);
   await page.locator("[data-guardar-sesion]").click();
@@ -113,6 +113,7 @@ test("sí vuelve a la sesión con el extra, el más suma y la cruz quita", async
   expect(sesion.empuje).toBe(true);
   expect(sesion.day).toBe("A");
   expect(sesion.logs.a4.sets[0].done).toBe(true);
-  expect(sesion.logs.a4.sets[0].w).toBe(35);
+  expect(sesion.logs.a4.sets[0].u).toBe("kg");
+  expect(sesion.logs.a4.sets[0].wv).toBe(15);
   expect(sesion.logs.a7).toBeUndefined();
 });

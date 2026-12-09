@@ -16,6 +16,19 @@ export const TOPE_NAVY_KG = {
 };
 export const REPS_EN_TOPE = 15;
 
+/* Sin historial real, un solo peso de trabajo. En asistencia se queda
+   el primero: más asistencia es más fácil, no se inventa una rampa. */
+export function pesoDeTrabajo(sets, type) {
+  const filas = (sets || []).map((p) => (Array.isArray(p) ? p : [p && p.w, p && p.r])).filter((p) => Number(p[0]) > 0 || Number(p[1]) > 0);
+  if (!filas.length) return null;
+  if (type === "assist") return [Number(filas[0][0]) || 0, Number(filas[0][1]) || 0];
+  let best = filas[0];
+  filas.forEach((p) => {
+    if (Number(p[0]) > Number(best[0]) + 1e-6) best = p;
+  });
+  return [Number(best[0]) || 0, Number(best[1]) || 0];
+}
+
 export function esNavy(gym) {
   return !!(gym && (gym.id === TECHNOGYM_ID || gym.unidad === "kg" && /navy|technogym/i.test(String(gym.nombre || "") + String(gym.marca || ""))));
 }

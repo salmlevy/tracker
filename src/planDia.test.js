@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { TECHNOGYM_ID, asegurarGyms } from "./gyms.js";
 import { lastTwoGym } from "./historial.js";
-import { aplicarPausaEnStack, planEnStack, saltoKg, topeKg, verPeso } from "./equipo.js";
+import { aplicarPausaEnStack, pesoDeTrabajo, planEnStack, saltoKg, topeKg, verPeso } from "./equipo.js";
 import { diaQueToca, diasDesde, historialReal, marcasDeSesion, serieDudosa } from "./planDia.js";
 import { estadoPausa } from "./pausa.js";
 import { pesoLeido } from "./historial.js";
@@ -124,5 +124,8 @@ assert.equal(pausaPrensa[0].wv % 10, 0);
 const pausaTope = aplicarPausaEnStack([{ w: 418.9, r: 15, wv: 190, u: "kg" }], c1, navyGym, 0.78);
 assert.ok(pausaTope[0].wv <= 190);
 assert.equal(pausaTope[0].wv % 10, 0);
+
+assert.deepEqual(pesoDeTrabajo([[65, 11], [70, 11], [70, 8]], "weight"), [70, 11]);
+assert.deepEqual(pesoDeTrabajo([[31.8, 7], [27.2, 7], [22.7, 7]], "assist"), [31.8, 7]);
 
 console.log("plan dia ok", "c1", plan[0].wv + "kg x" + plan[0].r, "pausa", estadoPausa(hist, "2026-12-08").gapDays);

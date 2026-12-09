@@ -52,4 +52,11 @@ const vacio = metaSemanal([], [], "2026-10-24", MX);
 assert.equal(vacio.faltoAyer, false);
 assert.equal(lineaMeta(vacio, 2), PORQUES[2]);
 
+const hoy = metaSemanal([], [], "2026-12-09T18:00:00.000Z", MX);
+assert.equal(hoy.faltoAyer, false);
+assert.equal(hoy.hechas, 0);
+assert.equal(hoy.vigente, false);
+assert.equal(textoSemana(hoy), "Esta semana");
+assert.equal(textoSemana(hoy).includes("14 nov"), false);
+
 console.log("meta.test.js ok");

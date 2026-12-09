@@ -7,7 +7,7 @@ import { RUTINA_ID, diaUnico, minutosDe } from "./rutina.js";
 import { OPCION_NORMAL, OPCION_SI, PREGUNTA_EMPUJE, aplicarEmpuje, empujePendiente } from "./esfuerzo.js";
 import { agregarExtra, extrasDelDia, logsDeCierre, quitarExtra, siguienteExtra } from "./extras.js";
 import { aplicarPausa, estadoPausa, histParaProgresion, marcaPausa } from "./pausa.js";
-import { ajustarAlStack, anotarPeso, aplicarPausaEnStack, desdeKg, esNavy, planEnStack, saltoKg, verPeso } from "./equipo.js";
+import { ajustarAlStack, anotarPeso, aplicarPausaEnStack, desdeKg, esNavy, pesoDeTrabajo, planEnStack, saltoKg, verPeso } from "./equipo.js";
 import { activeType, afterCompleteOpenIds, altPrevSets, applyVuelta, cuesFor, firstPendingExId, fmtClock, isKeyboardChromeOpen, keyboardInsetPx, lastOptFor, nextSessionExId, noteFixedBox, optLabel, padPlan, referenciaHref, resolveOpt, sessionExIds, shouldDockNote, stopVuelta, viewEx, vueltaHeldSec, youtubeHref } from "./exTools.js";
 import { DAYS, ORDER } from "./dias.js";
 import { SIN_GYM_ID, SIN_GYM_MIN, diaSinGym, esSinGym } from "./sinGym.js";
@@ -26,7 +26,7 @@ import { metasHoy, partesMotivacion } from "./motivacion.js";
 import { TIPOS, esRegistro, lectorDe, minutosPlan, planDelSlot } from "./correr.js";
 const hoyLocal = () => dateKey(new Date(), deviceTimeZone()) || new Date().toISOString().slice(0, 10);
 import { HINT_DICTADO, adjuntoEventProps, aplicarDictado, dictadoErrorText, esDictadoNativo, filesFromClipboard, modoDictado, prepareUpload, runExtra, runFacts, runHasMark, runTypeWord, signAdjunto, transcripcion, uploadAdjunto, uploadErrorText } from "./adjuntos.js";
-import { GYM_KEY, GYM_SEL_KEY, HABITUAL_ID, aUnidad, armarSugerencia, asegurarGyms, claveVariante, crearGym, esCargaAxial, etiquetaGym, gymDeSerie, gymDeSesion, incrementoDefault, leerUbicacion, marcaDeTexto, normalizarGym, pasoNativo, permisoUbicacion, proponerGym, sellarSesion, tieneHistorialEjercicio, usarHistorialPropio } from "./gyms.js";
+import { GYM_KEY, GYM_SEL_KEY, HABITUAL_ID, TECHNOGYM_ID, aUnidad, armarSugerencia, asegurarGyms, claveVariante, crearGym, esCargaAxial, etiquetaGym, gymDeSerie, gymDeSesion, incrementoDefault, leerUbicacion, marcaDeTexto, normalizarGym, pasoNativo, permisoUbicacion, proponerGym, sellarSesion, tieneHistorialEjercicio, usarHistorialPropio } from "./gyms.js";
 import { lastTwoGym, pesoLeido, sesionTocaGym, textoSesionPasada } from "./historial.js";
 import { diaQueToca, historialReal, serieDudosa, ultimaSesion } from "./planDia.js";
 import { pasoSiguiente, textoSiguiente } from "./progresion.js";
@@ -201,16 +201,24 @@ function planFor(hist, dayId, ex, v, mode, gymId, gyms, gym) {
     const n = ex.nSets || (ex.prev && ex.prev.length) || 3;
     return Array.from({ length: n }, () => ({ w: 0, r: lo }));
   }
+  let fuente = prev.sets || [];
+  if (!prev.historial && fuente.length) {
+    const uno = pesoDeTrabajo(fuente, type);
+    if (uno) {
+      const n = ex.nSets || fuente.length;
+      fuente = Array.from({ length: Math.max(n, 1) }, () => [uno[0], uno[1]]);
+    }
+  }
   const before = two.length > 1 ? two[1] : null;
-  const sameW = type !== "assist" && type !== "body" && type !== "time" && type !== "band" && prev.sets.length > 1 && prev.sets.every(([w]) => w === prev.sets[0][0]);
+  const sameW = type !== "assist" && type !== "body" && type !== "time" && type !== "band" && fuente.length > 1 && fuente.every(([w]) => w === fuente[0][0]);
   const crecer = (w, r) => pasoSiguiente(w, r, { lo, hi, step: st, type });
   let planned;
   if (sameW && prev.real && mode === "grow") {
-    const minR = Math.min(...prev.sets.map(([, r]) => r));
-    const uno = crecer(prev.sets[0][0], minR);
-    planned = prev.sets.map(() => uno);
+    const minR = Math.min(...fuente.map(([, r]) => r));
+    const uno = crecer(fuente[0][0], minR);
+    planned = fuente.map(() => uno);
   } else {
-    planned = prev.sets.map(([w, r], k) => {
+    planned = fuente.map(([w, r], k) => {
       if (mode === "hold" || !prev.real) return { w, r };
       if (mode === "recal") return { w: roundStep(w * 0.87, st), r };
       if (before && before[k] && r < before[k][1] && w >= before[k][0]) return { w, r };
@@ -218,7 +226,7 @@ function planFor(hist, dayId, ex, v, mode, gymId, gyms, gym) {
       return crecer(w, r);
     });
   }
-  const basePrev = (prev.sets || []).map((p) => (Array.isArray(p) ? p : [p.w, p.r]));
+  const basePrev = fuente.map((p) => (Array.isArray(p) ? p : [p.w, p.r]));
   const enStack = prev.real && mode === "grow" ? planEnStack(basePrev, shown, gym) : null;
   if (enStack) {
     const fill = enStack[enStack.length - 1] || { w: 0, r: lo, wv: 0, u: "kg" };
@@ -3591,7 +3599,7 @@ const HomeTab = ({ volver, onCorto, onAnimoRun, hist, trote, doneSetsCount, dayI
   const theme = useThemeCtl();
   const tz = deviceTimeZone();
   const today = useMemo(() => new Date(), []);
-  const runs = useMemo(() => mergeById(SEED_RUNS, trote && trote.runs, "id"), [trote]);
+  const runs = useMemo(() => (trote && trote.runs) || [], [trote]);
   const assign = useMemo(() => ({ ...SEED_ASSIGN, ...((trote && trote.assign) || {}) }), [trote]);
   const checks = useMemo(() => chipDoneMap(hist, runs, assign, today, tz), [hist, runs, assign, today, tz]);
   const auto = useMemo(() => pickHoy({
@@ -3740,8 +3748,8 @@ export default function App() {
   const [units, setUnitsRaw] = useState({});
   const [gyms, setGyms] = useState(() => asegurarGyms([], []));
   const [catalogo, setCatalogo] = useState({});
-  const [gymSel, setGymSel] = useState(HABITUAL_ID);
-  const [gymSesion, setGymSesion] = useState(HABITUAL_ID);
+  const [gymSel, setGymSel] = useState(TECHNOGYM_ID);
+  const [gymSesion, setGymSesion] = useState(TECHNOGYM_ID);
   const [propuesta, setPropuesta] = useState(null);
   const [avisoGym, setAvisoGym] = useState("");
   const [sessionNote, setSessionNote] = useState("");
@@ -3764,7 +3772,7 @@ export default function App() {
   const [trote, setTroteRaw] = useState({});
   const [regresoUi, setRegresoUi] = useState({ dismissed: {}, skip: {}, manual: {}, bannerSeen: {}, runHidden: {}, prefer: "" });
   const setTrote = (t) => { setTroteRaw(t); stSet("gymu_trote_v1", t); };
-  const volver = useMemo(() => regresoStats(hist, mergeById(SEED_RUNS, trote && trote.runs, "id"), new Date(), deviceTimeZone()), [hist, trote]);
+  const volver = useMemo(() => regresoStats(hist, (trote && trote.runs) || [], new Date(), deviceTimeZone()), [hist, trote]);
   const todayK = dateKey(new Date());
   /* prefer de gymu_regreso_v1 se conserva en el teléfono y no arma el plan. */
   const ret = resolveReturn(historialReal(hist), todayK, { ...regresoUi, prefer: "" });
@@ -3796,7 +3804,7 @@ export default function App() {
     saveRegreso(useCalculatedReturn(regresoUi, episodeId(raw)));
   };
   const notice = { ret, regresoUi, gap, onDismiss: dismissReturn, onSkip: skipReturn, onUnskip: unskipReturn, onCollapse: collapseReturn, onReactivate: reactivateReturn, onManual: beginManual, onCalculated: useCalculated };
-  const runsForHint = mergeById(SEED_RUNS, trote.runs, "id");
+  const runsForHint = (trote && trote.runs) || [];
   const runSug = suggestRunReturn(runsForHint, todayK);
   const runId = runEpisodeId(runSug);
   const hideRun = () => { if (runId) { saveRegreso(hideRunHint(regresoUi, runId)); track("running_sugerencia_oculta", {}); } };
@@ -3857,6 +3865,7 @@ export default function App() {
       setCatalogo((await stGet(MAQ_KEY)) || {});
       const sel = await stGet(GYM_SEL_KEY);
       if (sel && gNext.some((g) => g.id === sel)) setGymSel(sel);
+      else setGymSel(TECHNOGYM_ID);
       setUnitsRaw((await stGet(UKEY)) || {});
       const rawTrote = (await stGet("gymu_trote_v1")) || {};
       const hydrated = hydrateTroteFromNotas(rawTrote);
@@ -3886,7 +3895,7 @@ export default function App() {
         setDayId(d.dayId); setEnergy(null); setEmpuje(d.empuje === true); setRutina(esSinGym(d.dayId) ? "" : RUTINA_ID); setHombro(null); setLogs(logsEnPrincipal(d.logs));
         setExtrasIds(Array.isArray(d.extrasIds) ? d.extrasIds : []);
         setYaDijoSi(d.yaDijoSi === true);
-        setGymSesion(d.gymId || HABITUAL_ID);
+        setGymSesion(d.gymId || TECHNOGYM_ID);
         setPauseMode(null); setSessionNote(d.sessionNote || "");
         setSessionAdj(Array.isArray(d.sessionAdjuntos) ? d.sessionAdjuntos : []);
         setScreen("session");

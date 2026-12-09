@@ -192,9 +192,9 @@ test("gym: inputs visibles, íconos sin tapar el texto, dolor en pec deck", asyn
   await peso.click();
   await peso.fill("80");
   await expect(peso).toHaveValue("80");
-  const unidad = card.getByRole("button", { name: "Unidad lbs" });
+  const unidad = card.getByRole("button", { name: "Unidad kg" });
   const infoBtn = card.getByRole("button", { name: "Técnica y notas" });
-  await expect(unidad).toHaveText("lbs");
+  await expect(unidad).toHaveText("kg");
   const uBox = await unidad.boundingBox();
   const iBox = await infoBtn.boundingBox();
   const vw = page.viewportSize().width;
@@ -204,9 +204,9 @@ test("gym: inputs visibles, íconos sin tapar el texto, dolor en pec deck", asyn
   expect(uBox.x + uBox.width).toBeLessThanOrEqual(vw + 1);
   expect(iBox.x + iBox.width).toBeLessThanOrEqual(vw + 1);
   await unidad.click();
-  await expect(card.getByRole("button", { name: "Unidad kg" })).toHaveText("kg");
-  await expect(peso).toHaveValue("36.5");
-  await card.getByRole("button", { name: "Unidad kg" }).click();
+  await expect(card.getByRole("button", { name: "Unidad lbs" })).toHaveText("lbs");
+  await expect(peso).toHaveValue("176.5");
+  await card.getByRole("button", { name: "Unidad lbs" }).click();
   await expect(peso).toHaveValue("80");
   const pesoBox = await peso.boundingBox();
   expect(pesoBox.width).toBeGreaterThanOrEqual(40);
@@ -475,11 +475,9 @@ test("multigym: selector, sugerencia editable y gym cercano con confirmación", 
 
   await page.goto("/");
   await page.locator("[data-tab='pesas']").click();
-  const propuesta = page.locator("[data-gym-propuesta]");
-  await expect(propuesta).toBeVisible();
-  await expect(propuesta).toContainText("Parece que estás en Navy");
-  await expect(page.locator("[data-gym-id='habitual']")).toHaveAttribute("aria-checked", "true");
-  await expect(page.locator("[data-gym-id='gym-technogym']")).toHaveAttribute("aria-checked", "false");
+  await expect(page.locator("[data-gym-id='gym-technogym']")).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator("[data-gym-id='habitual']")).toHaveAttribute("aria-checked", "false");
+  await expect(page.locator("[data-gym-propuesta]")).toHaveCount(0);
 
   await page.locator("[data-gym-nuevo]").click();
   const formGym = page.locator("[data-gym-form]");
@@ -516,11 +514,9 @@ test("multigym: selector, sugerencia editable y gym cercano con confirmación", 
   await expect(casa).toBeVisible();
   const casaClip = await casa.evaluate((el) => el.scrollWidth <= el.clientWidth + 2);
   expect(casaClip).toBe(true);
-  await expect(propuesta).toBeVisible();
-
-  await page.locator("[data-gym-confirmar]").click();
+  await expect(casa).toHaveAttribute("aria-checked", "true");
+  await page.locator("[data-gym-id='gym-technogym']").click();
   await expect(page.locator("[data-gym-id='gym-technogym']")).toHaveAttribute("aria-checked", "true");
-  await expect(page.locator("[data-gym-propuesta]")).toHaveCount(0);
 
   const guardado = await page.evaluate(() => localStorage.getItem("trk_gymu_history_v1"));
   expect(guardado).toContain("286.6");
