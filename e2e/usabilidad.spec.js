@@ -853,12 +853,14 @@ test("día C en Navy: la sesión pasada es la de ese gym, no la de EW", async ({
   }
   const c2 = page.locator("[data-ex-id='c2']");
   await c2.scrollIntoViewIfNeeded();
-  await expect(c2).toContainText("Curl Femoral de Pie");
+  await expect(c2).toContainText("Curl Femoral");
+  await expect(c2).not.toContainText("de Pie");
+  await expect(c2.getByRole("button", { name: /Variante:/ })).toHaveCount(0);
   await c2.getByRole("button", { name: "Abrir ejercicio" }).click();
   const pasada2 = c2.locator("[data-sesion-pasada]");
-  await expect(pasada2).toContainText("22.5×14");
-  await expect(pasada2).toContainText("37.5×14");
-  await expect(c2.locator("[data-set-input='peso']")).toHaveValue("22.5");
+  await expect(pasada2).toContainText("38.5×11");
+  await expect(c2.locator("[data-set-input='peso']")).toHaveValue("37.5");
+  for (const serie of ["S1", "S2", "S3", "S4"]) await expect(c2.getByText(serie, { exact: true })).toBeVisible();
   await expect(c2.locator("[data-sugerencia]")).toHaveCount(0);
   await scrollAboveTabs(page, pasada2);
   expect(overlap(await pasada2.boundingBox(), await page.locator(".sess-head").boundingBox())).toBe(false);
@@ -1236,6 +1238,52 @@ test("la pregunta de esfuerzo cabe al cerrar, en el iPhone", async ({ page }, in
   await expect(b5.getByRole("button", { name: /Variante:/ })).toHaveCount(0);
   if (info.project.name === "iphone-se-light-chromium") await b5.screenshot({ path: "/opt/cursor/artifacts/b5-pasos-se-claro.png" });
   if (info.project.name === "iphone-se-dark-webkit") await b5.screenshot({ path: "/opt/cursor/artifacts/b5-pasos-se-oscuro.png" });
+});
+
+test("un borrador con modo abre la rutina única y conserva las series", async ({ page }) => {
+  await page.addInitScript(() => {
+    const gyms = [
+      { id: "habitual", nombre: "EW", unidad: "lb" },
+      { id: "gym-technogym", nombre: "Navy", marca: "Technogym", unidad: "kg" },
+    ];
+    localStorage.setItem("trk_gymu_gyms_v1", JSON.stringify(gyms));
+    localStorage.setItem("trk_gymu_gym_sel_v1", JSON.stringify("gym-technogym"));
+    localStorage.setItem("trk_gymu_draft_v4", JSON.stringify({
+      dayId: "C",
+      energy: "relajado",
+      hombro: { dolor: true, molestia: true, intensidad: 4, semana: 2 },
+      pauseMode: "short",
+      rutina: "",
+      gymId: "gym-technogym",
+      logs: {
+        c1: { v: "alt", opt: "otra", sets: [{ w: 100, r: 10, done: false }, { w: 100, r: 10, done: false }] },
+      },
+    }));
+  });
+  await page.goto("/");
+  await page.locator("[data-tab='pesas']").click();
+  await expect(page.locator(".sess-head")).toBeVisible();
+  await expect(page.locator("[data-titulo-sesion]")).toContainText("Legs");
+  await expect(page.locator(".sess-head")).toHaveAttribute("data-modo", "");
+  await expect(page.locator(".sess-head")).toHaveAttribute("data-molestia", "0");
+  await page.locator("[data-ajustes-abrir]").click();
+  const hoja = page.locator("[data-ajustes]");
+  await expect(hoja.locator("[data-modo-head]")).toContainText("Una sola rutina");
+  await expect(hoja.getByRole("radio", { name: "Relajado" })).toHaveCount(0);
+  await expect(hoja.getByRole("radio", { name: "Espartano" })).toHaveCount(0);
+  await expect(hoja.locator("[data-molestia-panel]")).toHaveCount(0);
+  await page.locator("[data-ajustes-cerrar]").click();
+  const c1 = page.locator("[data-ex-id='c1']");
+  await c1.scrollIntoViewIfNeeded();
+  const abrir = c1.getByRole("button", { name: "Abrir ejercicio" });
+  if (await abrir.count()) await abrir.click();
+  await expect(c1).toContainText("Prensa de Pierna");
+  await expect(c1).not.toContainText("1 Pierna");
+  await expect(c1.locator("[data-pasos]")).toHaveCount(0);
+  await expect(c1.getByRole("button", { name: /Variante:/ })).toHaveCount(0);
+  await c1.getByRole("button", { name: "Más", exact: true }).click();
+  await expect(c1.getByRole("button", { name: /Variante:/ })).toHaveCount(0);
+  for (const serie of ["S1", "S2", "S3", "S4"]) await expect(c1.getByText(serie, { exact: true })).toBeVisible();
 });
 
 test("sin gym: empezar sin gym, anotar, marcar y guardar en la meta", async ({ page }, info) => {

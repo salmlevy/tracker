@@ -25,6 +25,7 @@ for (const id of ["A", "B", "C"]) {
     assert.equal(tieneCargaAxial({ n: e.alt.n, cues: e.alt.cues }), false, e.alt.n);
   });
   day.ex.forEach((e) => assert.equal(tieneCargaAxial(e), false, e.id));
+  day.ex.forEach((e) => assert.ok(e.nSets >= 2, e.id + " no puede quedar en una sola serie"));
   const ids = day.ex.map((e) => e.id);
   assert.equal(new Set(ids).size, ids.length, id + " sin repetidos");
   assert.equal(ids.some((x) => /r$/.test(x) && x !== "wEsc" && !x.startsWith("w")), false);

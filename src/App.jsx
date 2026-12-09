@@ -2,8 +2,7 @@ import React, { useState, useEffect, useLayoutEffect, useRef, useMemo } from "re
 import { createPortal } from "react-dom";
 import { parseNota, applyParsedProtocol, hydrateTroteFromNotas, formatPlanLines, planIsEmpty } from "./parseNota.js";
 import { HOMBRO_KEY, HOMBRO_DIAS, DOLOR_MAX, registrar, semanaRehab, bumpRehab, rehabCatalog, curvaDolor } from "./hombro.js";
-import { MODOS, MODO_INFO, isModo, capSets } from "./modo.js";
-import { diaDeSesion } from "./escala.js";
+import { MODO_INFO, isModo, capSets } from "./modo.js";
 import { RUTINA_ID, diaUnico, minutosDe } from "./rutina.js";
 import { OPCION_NORMAL, OPCION_SI, PREGUNTA_EMPUJE, aplicarEmpuje, empujePendiente } from "./esfuerzo.js";
 import { agregarExtra, extrasDelDia, logsDeCierre, quitarExtra, siguienteExtra } from "./extras.js";
@@ -28,7 +27,7 @@ import { TIPOS, esRegistro, lectorDe, minutosPlan, planDelSlot } from "./correr.
 const hoyLocal = () => dateKey(new Date(), deviceTimeZone()) || new Date().toISOString().slice(0, 10);
 import { HINT_DICTADO, adjuntoEventProps, aplicarDictado, dictadoErrorText, esDictadoNativo, filesFromClipboard, modoDictado, prepareUpload, runExtra, runFacts, runHasMark, runTypeWord, signAdjunto, transcripcion, uploadAdjunto, uploadErrorText } from "./adjuntos.js";
 import { GYM_KEY, GYM_SEL_KEY, HABITUAL_ID, aUnidad, armarSugerencia, asegurarGyms, claveVariante, crearGym, esCargaAxial, etiquetaGym, gymDeSerie, gymDeSesion, incrementoDefault, leerUbicacion, marcaDeTexto, normalizarGym, pasoNativo, permisoUbicacion, proponerGym, sellarSesion, tieneHistorialEjercicio, usarHistorialPropio } from "./gyms.js";
-import { lastTwoGym, pesoLeido, sesionTocaGym, textoSesionPasada, varianteDeUltima } from "./historial.js";
+import { lastTwoGym, pesoLeido, sesionTocaGym, textoSesionPasada } from "./historial.js";
 import { diaQueToca, historialReal, serieDudosa, ultimaSesion } from "./planDia.js";
 import { pasoSiguiente, textoSiguiente } from "./progresion.js";
 import { enNavy } from "./b5.js";
@@ -289,20 +288,28 @@ function resolverPlan(hist, dayId, ex, v, mode, gym, gyms, ret, extra) {
   if (!legado && info.empuje) sets = aplicarEmpuje(sets, ex, { si: true, serieExtra: !!(info.serieExtraId && ex && ex.id === info.serieExtraId) });
   return { sets, sugerencia: null, propio: true, hist: hist || [] };
 }
-/* Rutina única del día. Un borrador viejo con modo se reanuda como quedó. */
-function sessionDay(dayId, energy) {
+/* Un solo plan por día. Un borrador viejo con modo o con molestia
+   se abre en esta misma rutina, no en otra lista. */
+function sessionDay(dayId) {
   if (esSinGym(dayId)) return diaSinGym();
-  const d = DAYS[dayId];
-  if (!d) return d;
-  if (isModo(energy)) return null;
+  if (!DAYS[dayId]) return null;
   return diaUnico(dayId);
 }
-function sessionDayFull(dayId, energy, hombro) {
-  const unica = sessionDay(dayId, energy);
-  if (unica) return unica;
-  if (esSinGym(dayId) || !DAYS[dayId]) return sessionDay(dayId, energy) || DAYS[dayId];
-  const molestia = !!(hombro && (hombro.dolor || hombro.molestia));
-  return diaDeSesion(dayId, energy, { molestia, semana: (hombro && hombro.semana) || 1 });
+function sessionDayFull(dayId) {
+  return sessionDay(dayId);
+}
+function logsEnPrincipal(logs) {
+  const next = { ...(logs || {}) };
+  Object.keys(next).forEach((id) => {
+    const l = next[id];
+    if (!l || typeof l !== "object" || Array.isArray(l) || id === "_extras") return;
+    if ((l.v && l.v !== "main") || l.opt) {
+      const fijo = { ...l, v: "main" };
+      delete fijo.opt;
+      next[id] = fijo;
+    }
+  });
+  return next;
 }
 function planInfo(energy, pausa, hist, dayId, day, empujeAhora) {
   const legado = isModo(energy);
@@ -1920,7 +1927,7 @@ const Home = ({ hombroReg, hist, gyms, gymId, propuesta, avisoGym, onElegirGym, 
       )}
       {pick && pick !== SIN_GYM_ID && (
         <div className="rounded-2xl p-4" style={{ background: C.card, border: `1px solid ${C.line}` }}>
-          <div style={{ fontSize: 12, color: C.dim }}>Si algo molesta, cambia solo ese ejercicio. Sin carga en la columna.</div>
+          <div style={{ fontSize: 12, color: C.dim }}>Un solo plan de hoy. Si algo molesta, anótalo en ese ejercicio.</div>
           <button disabled={!listo} onClick={() => onStart(pick)} className="w-full rounded-xl mt-3 font-bold" style={{ minHeight: 52, background: GRAD, color: C.accText, fontSize: 17, opacity: listo ? 1 : 0.4 }}>
             Empezar {DAYS[pick].name}
           </button>
@@ -1995,7 +2002,7 @@ const Home = ({ hombroReg, hist, gyms, gymId, propuesta, avisoGym, onElegirGym, 
 
 /* ============ TARJETA DE EJERCICIO ============ */
 const ExCard = ({ ex, dayId, hist, mode, open, onToggle, onCollapse, log, setLog, viewU, setUnit, gym, gyms, catalogo, ret, planExtra, fb, onCambio, onCambioDismiss, onCambioText, dolorInicio, sinEquipo, onQuitar, planUnico }) => {
-  const v = log.v || "main";
+  const v = planUnico ? "main" : (log.v || "main");
   const recMaq = maquinaDeGym(gym, ex.id);
   const maqGuardada = recMaq.confirmada ? recMaq.nombre : "";
   const histUso = useMemo(() => {
@@ -2604,15 +2611,8 @@ const DolorGrid = ({ value, onPick }) => {
   );
 };
 
-const AjustesHoja = ({ open, anchor, onClose, dayId, energy, onEnergy, hombro, onHombro, gym, gyms, onGym, pausa, sinGym }) => {
+const AjustesHoja = ({ open, anchor, onClose, gym, gyms, onGym, pausa, sinGym }) => {
   if (!open || typeof document === "undefined") return null;
-  const esHombro = !!HOMBRO_DIAS[dayId];
-  const molestiaOn = !!(hombro && (hombro.dolor || hombro.molestia));
-  const elegirMolestia = (val) => {
-    if (!onHombro) return;
-    if (esHombro) onHombro({ dolor: val, molestia: val, intensidad: val ? ((hombro && hombro.intensidad) || 2) : 0, semana: (hombro && hombro.semana) || 1 });
-    else onHombro(val ? { dolor: false, molestia: true, semana: 1 } : null);
-  };
   const top = anchor && anchor.bottom ? anchor.bottom + 6 : 52;
   const hoja = (
     <div data-ajustes-fondo onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 70, background: "rgba(11,13,16,.28)" }}>
@@ -2632,29 +2632,9 @@ const AjustesHoja = ({ open, anchor, onClose, dayId, energy, onEnergy, hombro, o
             return <button key={g.id} type="button" role="radio" aria-checked={on} data-gym-id={g.id} onClick={() => onGym && onGym(g.id)} style={chipGym(on)}>{etiquetaGym(g)}</button>;
           })}
         </div>
-        {isModo(energy) ? (
-          <>
-            <div data-modo-head style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1, color: C.dim, marginTop: 14 }}>{MODO_INFO[energy].n}</div>
-            <div className="flex gap-2" role="radiogroup" aria-label="Modo de hoy" style={{ marginTop: 6, flexWrap: "wrap" }}>
-              {MODOS.map((m) => {
-                const on = energy === m;
-                return <button key={m} type="button" role="radio" aria-checked={on} onClick={() => onEnergy && onEnergy(m)} style={{ ...chipGym(on), flex: "1 1 46%" }}>{MODO_INFO[m].n}</button>;
-              })}
-            </div>
-            <div style={{ fontSize: 14, fontWeight: 700, color: C.txt, lineHeight: 1.35, marginTop: 14 }}>{esHombro ? "¿Te sigue doliendo el hombro derecho?" : "¿Con molestia hoy?"}</div>
-            <div data-molestia-panel className="flex gap-2" role="radiogroup" aria-label={esHombro ? "Dolor de hombro" : "Molestia de hoy"} style={{ marginTop: 6 }}>
-              {[[true, "Sí"], [false, "No"]].map(([val, t]) => (
-                <button key={t} type="button" role="radio" aria-checked={molestiaOn === val} onClick={() => elegirMolestia(val)} style={{ ...chipGym(molestiaOn === val), flex: 1 }}>{t}</button>
-              ))}
-            </div>
-          </>
-        ) : (
-          <>
-            <div data-modo-head style={{ fontSize: 14, fontWeight: 700, color: C.txt, lineHeight: 1.35, marginTop: 14 }}>Una sola rutina</div>
-            <div style={{ fontSize: 12, color: C.dim, marginTop: 4 }}>Si algo molesta, cambia solo ese ejercicio.</div>
+        <div data-modo-head style={{ fontSize: 14, fontWeight: 700, color: C.txt, lineHeight: 1.35, marginTop: 14 }}>Una sola rutina</div>
+            <div style={{ fontSize: 12, color: C.dim, marginTop: 4 }}>El día no cambia. Si algo molesta, anótalo en ese ejercicio.</div>
             <div style={{ marginTop: 12 }}><PausaAviso pausa={pausa} /></div>
-          </>
-        )}
           </>
         )}
       </div>
@@ -2808,7 +2788,7 @@ const Session = ({ hombro, dolorInicio, dayId, hist, planHist, energy, logs, set
   return (
     <div className="px-4 pb-4 flex flex-col gap-2" style={{ maxWidth: 480, margin: "0 auto" }}>
       {shell ? createPortal(head, shell) : head}
-      <AjustesHoja open={ajustes} anchor={ancla} onClose={() => setAjustes(false)} dayId={dayId} energy={energy} onEnergy={onEnergy} hombro={hombro} onHombro={onHombro} gym={gymDeCarta} gyms={sin ? [] : gyms} onGym={sin ? null : onGym} pausa={sin ? null : pausa} sinGym={sin} />
+      <AjustesHoja open={ajustes} anchor={ancla} onClose={() => setAjustes(false)} gym={gymDeCarta} gyms={sin ? [] : gyms} onGym={sin ? null : onGym} pausa={sin ? null : pausa} sinGym={sin} />
       <div ref={spacerRef} className="sess-head-spacer" aria-hidden="true" />
       {!sin && <PausaAviso pausa={pausa} />}
       {day.secs.map((sec, si) => (
@@ -2828,7 +2808,7 @@ const Session = ({ hombro, dolorInicio, dayId, hist, planHist, energy, logs, set
                 onCollapse={() => collapseAndAdvance(id)}
                 log={norm(logs[id])} setLog={(l) => setLogs({ ...logs, [id]: l })}
                 onQuitar={ex && ex.extra ? () => onQuitarExtra(id) : null}
-                planUnico={!legado && !sin}
+                planUnico
                 fb={fb} onCambio={onCambio} onCambioDismiss={onCambioDismiss} onCambioText={onCambioText} />
             );
           })}
@@ -3903,11 +3883,11 @@ export default function App() {
       const d = await stGet(DKEY);
       if (d && d.dayId && d.logs && Object.keys(d.logs).length) {
         startedAtRef.current = d.startedAt || Date.now();
-        setDayId(d.dayId); setEnergy(d.rutina === RUTINA_ID ? null : (isModo(d.energy) ? d.energy : null)); setEmpuje(d.empuje === true); setRutina(d.rutina || ""); setHombro(d.hombro || null); setLogs(d.logs);
+        setDayId(d.dayId); setEnergy(null); setEmpuje(d.empuje === true); setRutina(esSinGym(d.dayId) ? "" : RUTINA_ID); setHombro(null); setLogs(logsEnPrincipal(d.logs));
         setExtrasIds(Array.isArray(d.extrasIds) ? d.extrasIds : []);
         setYaDijoSi(d.yaDijoSi === true);
         setGymSesion(d.gymId || HABITUAL_ID);
-        setPauseMode(d.pauseMode || null); setSessionNote(d.sessionNote || "");
+        setPauseMode(null); setSessionNote(d.sessionNote || "");
         setSessionAdj(Array.isArray(d.sessionAdjuntos) ? d.sessionAdjuntos : []);
         setScreen("session");
       } else setScreen("home");
@@ -3990,15 +3970,11 @@ export default function App() {
   const start = (d, e, h, quiereEmpuje) => {
     if (d === dayId && doneSetsCount > 0) { setScreen("session"); return; }
     if (dayId && doneSetsCount > 0 && d !== dayId) track("sesion_abandonada", { dia: dayId, series_hechas: doneSetsCount });
-    const ds = daysSince(lastDateOf(hist, d));
-    const rawRet = analyzeReturn(hist, todayK);
-    const shown = resolveReturn(hist, todayK, regresoUi);
-    const legado = isModo(e);
-    setPauseMode(legado ? (rawRet.active || shown.active ? null : (ds > 21 ? "long" : ds > 7 ? "short" : null)) : null);
+    setPauseMode(null);
     setEmpuje(false);
     setExtrasIds([]);
     setYaDijoSi(false);
-    setRutina(legado ? "" : RUTINA_ID);
+    setRutina(esSinGym(d) ? "" : RUTINA_ID);
     draftCerrado.current = false;
     startedAtRef.current = Date.now();
     let hb = null;
@@ -4014,17 +3990,7 @@ export default function App() {
     setDolorInicio(h && h.dolor ? Math.max(0, Math.min(10, Number(h.intensidad) || 0)) : 0);
     setHombro(hb);
     setGymSesion(gymSel);
-    const gymPlan = (gyms || []).find((g) => g.id === gymSel) || null;
-    const day0 = sessionDayFull(d, e, hb);
-    const iniciales = {};
-    if (day0 && gymPlan && !esSinGym(d) && !isModo(e)) {
-      day0.ex.forEach((raw) => {
-        const ex = enNavy(raw, gymPlan);
-        const v = varianteDeUltima(hist, d, ex.id, gymPlan.id, gyms);
-        if (v && v !== "main") iniciales[ex.id] = { v, note: "", sets: [] };
-      });
-    }
-    setDayId(d); setEnergy(e); setLogs(iniciales); setSessionNote(""); setSessionAdj([]); setScreen("session");
+    setDayId(d); setEnergy(null); setLogs({}); setSessionNote(""); setSessionAdj([]); setScreen("session");
     track("sesion_iniciada", { dia: d, gym: gymSel });
   };
   const beginHoy = (target) => {
