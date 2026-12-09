@@ -49,7 +49,7 @@ export const CLIPS = {
   /* Prensa horizontal, sentado, empuje hacia adelante. El catálogo no tiene
      la de dos piernas; esta es la misma máquina con una pierna.
      ExerciseGymGifsDB v1.1.0, el repo solo organiza los GIF de sus autores. */
-  c1: "glutes/sled-45-leg-press.gif",
+  c1: "glutes/lever-horizontal-one-leg-press.gif",
   "c1~alt": "glutes/sled-45-degrees-one-leg-press.gif",
   c2: "hamstrings/lever-lying-leg-curl.gif",
   "c2~alt": "hamstrings/standing-single-leg-curl.gif",
@@ -65,7 +65,7 @@ export const CLIPS = {
   c7: "/previews/c7.gif",
   "c7~alt": "abs/cable-kneeling-crunch.gif",
   /* 16 nov: pantorrilla en la prensa, las dos piernas. No es el calf sentado ni una sola pierna. */
-  c8: "calves/sled-calf-press-on-leg-press.gif",
+  c8: "calves/lever-seated-squat-calf-raise-on-leg-press-machine.gif",
   "c8~alt": "calves/lever-standing-calf-raise.gif",
   /* No hay en el catálogo una extensión de cadera de pie con la otra pierna
      solo en el piso. El de palanca es arrodillado. Se deja el video local. */

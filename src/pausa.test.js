@@ -81,7 +81,9 @@ for (let n = 0; n < 4; n++) {
 assert.deepEqual(vistos, planPausa(20).pasos);
 assert.ok(vistos[vistos.length - 1] > vistos[0]);
 const ya = estadoPausa(cadena, hoy);
-assert.equal(ya.activo, false);
+/* La sesión que vuelve al mismo peso y a las mismas reps que la base
+   es una copia y no alarga el historial. El tramo queda en el 100%. */
+assert.equal(ya.pct, 1);
 assert.equal(histParaProgresion(cadena).some((s) => esReducida(s)), false);
 assert.ok(histParaProgresion(cadena).length < cadena.length);
 assert.equal(seriesBase(cadena, "a1", "main", ya.baselineDate || "2026-11-01")[0].w, 200);

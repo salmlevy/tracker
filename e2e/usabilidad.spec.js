@@ -577,7 +577,7 @@ test("multigym: selector, sugerencia editable y gym cercano con confirmación", 
   await expect(card.locator("[data-dolor-ex]")).toHaveCount(0);
   const peso = card.locator("[data-set-input='peso']");
   await expect(card.locator("[data-sesion-pasada]")).toContainText("36.5×10");
-  await expect(peso).toHaveValue("32");
+  await expect(peso).toHaveValue("32.5");
   await peso.click();
   await peso.fill("30");
   await expect(peso).toHaveValue("30");
@@ -663,7 +663,7 @@ test("multigym: selector, sugerencia editable y gym cercano con confirmación", 
   const pesoP = prensa.locator("[data-set-input='peso']");
   if (await pesoP.count() === 0) await prensa.getByRole("button", { name: /ejercicio/ }).click();
   await expect(prensa.locator("[data-sugerencia]")).toHaveCount(0);
-  await expect(pesoP).toHaveValue("229");
+  await expect(pesoP).toHaveValue("110");
   const axial = await page.locator("[data-ex-id]").evaluateAll((els) => els.map((el) => (el.textContent || "").toLowerCase()).join("\n"));
   expect(/sentadilla|peso muerto|press militar|good morning/.test(axial)).toBe(false);
 });
@@ -758,14 +758,17 @@ test("día C en Navy: la sesión pasada es la de ese gym, no la de EW", async ({
   if (await abrirC1.count()) await abrirC1.click();
   const pasada = c1.locator("[data-sesion-pasada]");
   await expect(pasada).toBeVisible();
-  await expect(pasada).toContainText("260×10");
-  await expect(pasada).toContainText("380×10");
+  await expect(pasada).toContainText("130×10");
+  await expect(pasada).toContainText("190×10");
   await expect(pasada).toContainText("kg");
   await expect(pasada).not.toContainText("999");
   await expect(pasada).not.toContainText("275");
+  await expect(pasada).not.toContainText("249.5");
   await expect(c1.locator("[data-sugerencia]")).toHaveCount(0);
   const peso = c1.locator("[data-set-input='peso']");
-  await expect(peso).toHaveValue("260");
+  await expect(peso).toHaveValue("130");
+  expect(Number(await peso.inputValue()) % 10).toBe(0);
+  expect(Number(await peso.inputValue())).toBeLessThanOrEqual(190);
   await expect(c1.locator("[data-etiqueta]")).toContainText("2 piernas");
   await expect(page.locator("[data-hora-inicio]")).toHaveText(/^\d{2}:\d{2}$/);
   const titulo = page.locator("[data-titulo-sesion]");
@@ -832,15 +835,14 @@ test("día C en Navy: la sesión pasada es la de ese gym, no la de EW", async ({
   if (await abrirC8.count()) await abrirC8.click();
   await expect(c8).toContainText("Pantorrilla en prensa");
   await expect(c8.locator("[data-etiqueta]")).toContainText("2 piernas");
-  await expect(c8.locator("[data-gif-mini] img")).toHaveAttribute("src", /sled-calf-press-on-leg-press/);
+  await expect(c8.locator("[data-gif-mini] img")).toHaveAttribute("src", /lever-seated-squat-calf-raise-on-leg-press-machine/);
   const c12 = page.locator("[data-ex-id='c12']");
   await c12.scrollIntoViewIfNeeded();
   const abrirC12 = c12.getByRole("button", { name: "Abrir ejercicio" });
   if (await abrirC12.count()) await abrirC12.click();
-  await c12.getByRole("button", { name: "Russian" }).click();
-  await expect(c12).toContainText("Russian twist");
-  await expect(c12.locator("[data-etiqueta]")).toContainText("× lado");
-  await expect(c12.locator("[data-gif-mini] img")).toHaveAttribute("src", /weighted-russian-twist/);
+  await expect(c12.getByRole("button", { name: "Russian" })).toHaveCount(0);
+  await expect(c12.locator("[data-pasos]")).toHaveCount(0);
+  await expect(c12).toContainText("Pallof");
   if (info.project.name === "iphone-se-light-chromium") {
     await c8.screenshot({ path: "/opt/cursor/artifacts/c8-pantorrilla-se-claro.png" });
     await c12.screenshot({ path: "/opt/cursor/artifacts/c12-russian-se-claro.png" });
@@ -1002,7 +1004,8 @@ test("día A del 6 nov sin gymId sigue siendo la referencia en Navy", async ({ p
   if (await abrir.count()) await abrir.click();
   const pasada = a1.locator("[data-sesion-pasada]");
   await expect(pasada).toContainText("30×10");
-  await expect(pasada).toContainText("72.5×8");
+  await expect(pasada).not.toContainText("72.5");
+  await expect(pasada).not.toContainText("160");
   await expect(pasada).not.toContainText("999");
   await expect(a1.locator("[data-set-input='peso']")).toHaveValue("30");
   await expect(a1.locator("[data-siguiente]")).toHaveText("siguiente: +1 rep");
@@ -1095,8 +1098,9 @@ test("b5 en Navy es chin-up con banda, sin campo de peso", async ({ page }, info
   expect(caja.texto).toBe(true);
   if (info.project.name === "iphone-se-light-chromium") await card.screenshot({ path: "/opt/cursor/artifacts/b5-banda-se-claro.png" });
   if (info.project.name === "iphone-se-dark-webkit") await card.screenshot({ path: "/opt/cursor/artifacts/b5-banda-se-oscuro.png" });
-  await card.getByRole("button", { name: "Libre" }).click();
-  await expect(card.locator("[data-gif-mini] img")).toHaveAttribute("src", /chin-up\.gif/);
+  await expect(card.getByRole("button", { name: "Libre" })).toHaveCount(0);
+  await expect(card.locator("[data-pasos]")).toHaveCount(0);
+  await expect(card.locator("[data-gif-mini] img")).toHaveAttribute("src", /band-assisted-pull-up/);
   await expect(card.locator("[data-set-input='peso']")).toHaveCount(0);
 });
 
@@ -1228,9 +1232,8 @@ test("la pregunta de esfuerzo cabe al cerrar, en el iPhone", async ({ page }, in
   await b5.scrollIntoViewIfNeeded();
   const abrir = b5.getByRole("button", { name: "Abrir ejercicio" });
   if (await abrir.count()) await abrir.click();
-  await expect(b5.locator("[data-pasos]")).toContainText("Banda");
-  await expect(b5.locator("[data-pasos]")).toContainText("Negativas");
-  await expect(b5.locator("[data-pasos]")).toContainText("Libre");
+  await expect(b5.locator("[data-pasos]")).toHaveCount(0);
+  await expect(b5.getByRole("button", { name: /Variante:/ })).toHaveCount(0);
   if (info.project.name === "iphone-se-light-chromium") await b5.screenshot({ path: "/opt/cursor/artifacts/b5-pasos-se-claro.png" });
   if (info.project.name === "iphone-se-dark-webkit") await b5.screenshot({ path: "/opt/cursor/artifacts/b5-pasos-se-oscuro.png" });
 });

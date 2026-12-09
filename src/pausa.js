@@ -8,8 +8,8 @@
 
    Las sesiones ya guardadas sin esta marca no se tratan como descarga. */
 
-import { dateKey, daysBetween, doneSetsOf, roundToStep, sessionHasWork } from "./regreso.js";
-import { esSinGym } from "./sinGym.js";
+import { dateKey, daysBetween, doneSetsOf, roundToStep } from "./regreso.js";
+import { historialReal } from "./planDia.js";
 
 export function planPausa(gapDays) {
   const g = Number(gapDays);
@@ -30,7 +30,7 @@ export function esReducida(session) {
 }
 
 function workGym(hist, timeZone) {
-  return (hist || []).filter((s) => sessionHasWork(s) && !esSinGym(s)).slice().sort((a, b) => {
+  return historialReal(hist).slice().sort((a, b) => {
     const da = dateKey(a.date, timeZone);
     const db = dateKey(b.date, timeZone);
     if (da < db) return -1;

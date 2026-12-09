@@ -184,8 +184,17 @@ export function maquinaEnNota(texto) {
 }
 
 /* Línea corta bajo el nombre del ejercicio. El título no se reemplaza. */
+/* Frases dictadas no son el nombre de una máquina. No se reescribe el dato guardado. */
+export function nombreMaquinaVisible(nombre) {
+  const n = String(nombre || "").trim();
+  if (!n) return "";
+  if (/^(y\s+)?s[ií](\.|\s|$)/i.test(n)) return "";
+  if (/con barra/i.test(n) && /^(y\s+)?s[ií]/i.test(n)) return "";
+  return n;
+}
+
 export function lineaMaquina(nombre) {
-  const n = String(nombre || "").trim().replace(/^(en|máquina|maquina)\s*:\s*/i, "").replace(/^en\s+/i, "");
+  const n = nombreMaquinaVisible(String(nombre || "").trim().replace(/^(en|máquina|maquina)\s*:\s*/i, "").replace(/^en\s+/i, ""));
   if (!n) return "";
   const palabras = n.split(/\s+/).filter(Boolean);
   if (palabras.length <= 2) return "en " + n;
@@ -225,7 +234,7 @@ export function registrarMaquina(catalogo, { nombre, patron, gymId, gymNombre, e
 /* confirmada: la escribió al guardar. semilla: el nombre ya está, y el peso sigue saliendo de EW. */
 export function maquinaDeGym(gym, exId) {
   const m = gym && gym.maquinas && gym.maquinas[exId];
-  const nombre = m && String(m.nombre || "").trim();
+  const nombre = nombreMaquinaVisible(m && String(m.nombre || "").trim());
   if (!nombre) return { nombre: "", confirmada: false };
   return { nombre, confirmada: m.semilla !== true };
 }

@@ -8,6 +8,7 @@ import { RUTINA_ID, diaUnico, minutosDe } from "./rutina.js";
 import { OPCION_NORMAL, OPCION_SI, PREGUNTA_EMPUJE, aplicarEmpuje, empujePendiente } from "./esfuerzo.js";
 import { agregarExtra, extrasDelDia, logsDeCierre, quitarExtra, siguienteExtra } from "./extras.js";
 import { aplicarPausa, estadoPausa, histParaProgresion, marcaPausa } from "./pausa.js";
+import { ajustarAlStack, anotarPeso, aplicarPausaEnStack, desdeKg, esNavy, planEnStack, saltoKg, verPeso } from "./equipo.js";
 import { activeType, afterCompleteOpenIds, altPrevSets, applyVuelta, cuesFor, firstPendingExId, fmtClock, isKeyboardChromeOpen, keyboardInsetPx, lastOptFor, nextSessionExId, noteFixedBox, optLabel, padPlan, referenciaHref, resolveOpt, sessionExIds, shouldDockNote, stopVuelta, viewEx, vueltaHeldSec, youtubeHref } from "./exTools.js";
 import { DAYS, ORDER } from "./dias.js";
 import { SIN_GYM_ID, SIN_GYM_MIN, diaSinGym, esSinGym } from "./sinGym.js";
@@ -26,8 +27,9 @@ import { metasHoy, partesMotivacion } from "./motivacion.js";
 import { TIPOS, esRegistro, lectorDe, minutosPlan, planDelSlot } from "./correr.js";
 const hoyLocal = () => dateKey(new Date(), deviceTimeZone()) || new Date().toISOString().slice(0, 10);
 import { HINT_DICTADO, adjuntoEventProps, aplicarDictado, dictadoErrorText, esDictadoNativo, filesFromClipboard, modoDictado, prepareUpload, runExtra, runFacts, runHasMark, runTypeWord, signAdjunto, transcripcion, uploadAdjunto, uploadErrorText } from "./adjuntos.js";
-import { GYM_KEY, GYM_SEL_KEY, HABITUAL_ID, armarSugerencia, asegurarGyms, claveVariante, crearGym, esCargaAxial, etiquetaGym, gymDeSerie, gymDeSesion, incrementoDefault, leerUbicacion, marcaDeTexto, normalizarGym, pasoNativo, permisoUbicacion, proponerGym, sellarSesion, tieneHistorialEjercicio, usarHistorialPropio } from "./gyms.js";
-import { lastTwoGym, sesionTocaGym, textoSesionPasada, varianteDeUltima } from "./historial.js";
+import { GYM_KEY, GYM_SEL_KEY, HABITUAL_ID, aUnidad, armarSugerencia, asegurarGyms, claveVariante, crearGym, esCargaAxial, etiquetaGym, gymDeSerie, gymDeSesion, incrementoDefault, leerUbicacion, marcaDeTexto, normalizarGym, pasoNativo, permisoUbicacion, proponerGym, sellarSesion, tieneHistorialEjercicio, usarHistorialPropio } from "./gyms.js";
+import { lastTwoGym, pesoLeido, sesionTocaGym, textoSesionPasada, varianteDeUltima } from "./historial.js";
+import { diaQueToca, historialReal, serieDudosa, ultimaSesion } from "./planDia.js";
 import { pasoSiguiente, textoSiguiente } from "./progresion.js";
 import { enNavy } from "./b5.js";
 import { firmaLogs } from "./firmaLogs.js";
@@ -105,9 +107,7 @@ const HKEY = "gymu_history_v1", DKEY = "gymu_draft_v4", UKEY = "gymu_units_v1", 
 /* ============ HELPERS ============ */
 const score = (w, r) => (w > 0 ? w * (1 + r / 30) : r);
 const lastOfDay = (hist, d) => { for (let i = hist.length - 1; i >= 0; i--) if (hist[i].day === d) return hist[i]; return null; };
-/* fechas semilla: última sesión real registrada vía chat (se actualizan en cada iteración) */
-const SEED_LAST = { A: "2026-08-05T20:00:00", B: "2026-08-02T17:38:00", C: "2026-08-01T12:00:00" };
-const lastDateOf = (hist, d) => { const l = lastOfDay(hist, d); return l ? l.date : SEED_LAST[d]; };
+const lastDateOf = (hist, d) => { const l = ultimaSesion(hist, d); return l ? l.date : null; };
 const roundStep = (x, s) => Math.max(0, Math.round(x / s) * s);
 const norm = (l) => (Array.isArray(l) ? { v: "main", sets: l, note: "" } : l || { v: "main", sets: [], note: "" });
 function trackNote(ambito, ex, prev, next) {
@@ -150,10 +150,10 @@ function bestPrev(hist, dayId, ex, v, gymId, gyms) {
     if (!s || s.day !== dayId || !s.logs || !s.logs[ex.id]) return;
     const l = norm(s.logs[ex.id]); const lv = claveVariante(ex.id, l.v);
     if (lv !== vid) return;
-    l.sets.forEach((x) => {
-      if (!x || !x.done) return;
+    l.sets.forEach((x, i) => {
+      if (!x || !x.done || serieDudosa(s, ex.id, x, i)) return;
       if (gymId && gymDeSerie(x, s, gyms) !== gymId) return;
-      b = Math.max(b, score(x.w, x.r));
+      b = Math.max(b, score(pesoLeido(ex.id, v, s, x.w, gyms), x.r));
     });
   });
   return b;
@@ -192,7 +192,7 @@ const AnimoAsk = ({ value, onPick, onSkip, bare }) => (
 const WinLine = ({ children }) => (
   <div data-win style={{ fontSize: 13, color: C.good, lineHeight: 1.35, borderLeft: `2px solid ${C.good}`, paddingLeft: 8 }}>{children}</div>
 );
-function planFor(hist, dayId, ex, v, mode, gymId, gyms) {
+function planFor(hist, dayId, ex, v, mode, gymId, gyms, gym) {
   const shown = viewEx(ex, v) || ex;
   const type = shown.type || "";
   const [lo, hi] = shown.rng || ex.rng; const st = shown.step || 5;
@@ -219,9 +219,15 @@ function planFor(hist, dayId, ex, v, mode, gymId, gyms) {
       return crecer(w, r);
     });
   }
+  const basePrev = (prev.sets || []).map((p) => (Array.isArray(p) ? p : [p.w, p.r]));
+  const enStack = prev.real && mode === "grow" ? planEnStack(basePrev, shown, gym) : null;
+  if (enStack) {
+    const fill = enStack[enStack.length - 1] || { w: 0, r: lo, wv: 0, u: "kg" };
+    return aplicarCarga(capSets(padPlan(enStack, ex.nSets, fill), ex), ex);
+  }
   const listo = aplicarCarga(capSets(padPlan(planned, ex.nSets, planned[planned.length - 1] || { w: 0, r: lo }), ex), ex);
   if (type === "band") return (listo || []).map((s) => ({ ...s, w: 0 }));
-  return listo;
+  return ajustarAlStack(listo, ex, gym);
 }
 /* Día C con molestia: el peso de la serie es el 80% del plan, al salto de la máquina. */
 function aplicarCarga(plan, ex) {
@@ -265,28 +271,21 @@ function resolverPlan(hist, dayId, ex, v, mode, gym, gyms, ret, extra) {
     if (sug) return { sets: sug.sets, sugerencia: sug, propio: false, hist: base };
   }
   if (!propio) {
-    const hab = (hist || []).filter((s) => gymDeSesion(s, gyms) === HABITUAL_ID);
-    const prev = prevFor(hab, dayId, ex, v, HABITUAL_ID, gyms);
-    const sug = armarSugerencia({
-      prevSets: prev.sets,
-      tipo,
-      unidad: ex.u,
-      gym,
-      nombreOrigen: "EW",
-      nSets: ex.nSets || (prev.sets && prev.sets.length) || 3,
-    });
-    if (sug) return { sets: sug.sets, sugerencia: sug, propio: false, hist: hab };
+    const sets = ajustarAlStack(planFor([], dayId, ex, v, mode, gymId, gyms, gym), ex, gym);
+    return { sets, sugerencia: null, propio: false, hist: [] };
   }
   const info = extra || {};
   const legado = !!info.legado;
-  const fuente = legado ? (hist || []) : histParaProgresion(hist || [], info.timeZone);
-  const filtrado = fuente.filter((s) => sesionTocaGym(s, gymId, gyms));
+  const fuente = historialReal(legado ? (hist || []) : histParaProgresion(hist || [], info.timeZone));
   if (legado && ret && ret.active) {
-    const built = retPlanFor(filtrado.length ? filtrado : fuente, ex, v, ret);
-    if (built) return { sets: built.sets, sugerencia: null, propio: true, hist: hist || [], retBuilt: built };
+    const built = retPlanFor(fuente, ex, v, ret);
+    if (built) return { sets: ajustarAlStack(built.sets, ex, gym), sugerencia: null, propio: true, hist: hist || [], retBuilt: built };
   }
-  let sets = planFor(fuente, dayId, ex, v, mode, gymId, gyms);
-  if (!legado && info.pausa && info.pausa.activo && !(ex && ex.warm)) sets = aplicarPausa(sets, ex, info.pausa.pct);
+  let sets = planFor(fuente, dayId, ex, v, mode, gymId, gyms, gym);
+  if (!legado && info.pausa && info.pausa.activo && !(ex && ex.warm)) {
+    const enKg = aplicarPausaEnStack(sets, shown, gym, info.pausa.pct);
+    sets = enKg || ajustarAlStack(aplicarPausa(sets, ex, info.pausa.pct), ex, gym);
+  }
   if (!legado && info.empuje) sets = aplicarEmpuje(sets, ex, { si: true, serieExtra: !!(info.serieExtraId && ex && ex.id === info.serieExtraId) });
   return { sets, sugerencia: null, propio: true, hist: hist || [] };
 }
@@ -1138,7 +1137,8 @@ const CambioAsk = ({ writing, onYes, onNo, onDismiss, onText, nombre }) => {
 const SetRow = ({ idx, ghost, cur, update, ex, viewU, onCheck, planT, locked, step }) => {
   const isW = ex.type !== "body" && ex.type !== "time" && ex.type !== "band";
   const st = step || ex.step || 5;
-  const nowTxt = cur.w > 0 ? `${dispV(cur.w, ex.u, viewU)}×${cur.r}` : String(cur.r);
+  const pesoVisto = verPeso(cur, ex, viewU);
+  const nowTxt = pesoVisto > 0 ? `${pesoVisto}×${cur.r}` : String(cur.r);
   if (cur.done) {
     const beat = ghost && score(cur.w, cur.r) >= score(ghost[0], ghost[1]);
     const fail = ex.type !== "time" && planT && cur.w >= planT.w && cur.r < planT.r;
@@ -1166,11 +1166,11 @@ const SetRow = ({ idx, ghost, cur, update, ex, viewU, onCheck, planT, locked, st
       <div data-serie-fila className="flex items-start" style={{ gap: 4, minWidth: 0, flexWrap: "nowrap" }}>
         <span style={{ fontSize: 12, fontWeight: 800, color: C.acc, flexShrink: 0, height: 44, display: "flex", alignItems: "center" }}>S{idx + 1}</span>
         {isW && (
-          <Cluster kind="peso" flex="1 1 0" v={dispV(cur.w, ex.u, viewU).replace("≈", "")}
+          <Cluster kind="peso" flex="1 1 0" v={String(verPeso(cur, ex, viewU) || (cur.w > 0 ? dispV(cur.w, ex.u, viewU).replace("≈", "") : 0))}
             unit={(viewU === "kg" ? "kg" : "lbs") + (ex.type === "assist" ? " asist" : "")}
-            onMinus={() => update({ w: Math.max(0, cur.w - st) })}
-            onPlus={() => update({ w: cur.w + st })}
-            commit={(x) => update({ w: fromView(x, ex.u, viewU, st) })} />
+            onMinus={() => update({ w: Math.max(0, cur.w - st), wv: null, u: "" })}
+            onPlus={() => update({ w: cur.w + st, wv: null, u: "" })}
+            commit={(x) => update(anotarPeso(x, viewU, cur, ex))} />
         )}
         <Cluster kind="reps" flex="1 1 0" v={cur.r}
           unit={ex.type === "time" ? "seg" : "reps"}
@@ -1859,8 +1859,7 @@ const Home = ({ hombroReg, hist, gyms, gymId, propuesta, avisoGym, onElegirGym, 
   const [writingId, setWritingId] = useState("");
   useEffect(() => { if (prefDay && prefDay.d) setPick(prefDay.d); }, [prefDay]);
   const impRef = useRef(null);
-  /* te toca = el día que llevas más tiempo sin hacer */
-  const suggested = ORDER.reduce((a, d) => (daysSince(lastDateOf(hist, d)) > daysSince(lastDateOf(hist, a)) ? d : a), ORDER[0]);
+  const suggested = diaQueToca(hist);
   return (
     <div className="px-4 pb-4 flex flex-col gap-3" style={{ maxWidth: 480, margin: "0 auto", paddingTop: "calc(16px + var(--sat))" }}>
       <BrandHeader
@@ -1995,7 +1994,7 @@ const Home = ({ hombroReg, hist, gyms, gymId, propuesta, avisoGym, onElegirGym, 
 };
 
 /* ============ TARJETA DE EJERCICIO ============ */
-const ExCard = ({ ex, dayId, hist, mode, open, onToggle, onCollapse, log, setLog, viewU, setUnit, gym, gyms, catalogo, ret, planExtra, fb, onCambio, onCambioDismiss, onCambioText, dolorInicio, sinEquipo, onQuitar }) => {
+const ExCard = ({ ex, dayId, hist, mode, open, onToggle, onCollapse, log, setLog, viewU, setUnit, gym, gyms, catalogo, ret, planExtra, fb, onCambio, onCambioDismiss, onCambioText, dolorInicio, sinEquipo, onQuitar, planUnico }) => {
   const v = log.v || "main";
   const recMaq = maquinaDeGym(gym, ex.id);
   const maqGuardada = recMaq.confirmada ? recMaq.nombre : "";
@@ -2044,7 +2043,7 @@ const ExCard = ({ ex, dayId, hist, mode, open, onToggle, onCollapse, log, setLog
     setLog(sellar({ ...log, v, opt }));
   }, [opt]); // eslint-disable-line
 
-  const curAt = (k) => (sets[k] ? sets[k] : { w: plan[k].w, r: plan[k].r, f: true, done: false });
+  const curAt = (k) => (sets[k] ? sets[k] : { w: plan[k].w, r: plan[k].r, wv: plan[k].wv, u: plan[k].u, f: true, done: false });
   const dueIdx = dueSetIndex(sets, total);
   const allSetsDone = (arr) => total > 0 && Array.from({ length: total }, (_, i) => arr[i]).every((s) => s && s.done);
   const sellar = (next) => (typeof next.dolor === "number" ? next : { ...next, dolor: Number.isFinite(dolorInicio) ? dolorInicio : 0 });
@@ -2140,7 +2139,7 @@ const ExCard = ({ ex, dayId, hist, mode, open, onToggle, onCollapse, log, setLog
   const lineaPasada = prev.historial ? textoSesionPasada(prev.sets, ex.u, viewU, shown.type || ex.type) : "";
   const lineaSiguiente = prev.historial && plan && plan[0] ? textoSiguiente(prev.sets, plan[0], shown.type, (shown.rng || ex.rng) && (shown.rng || ex.rng)[1], shown.siguiente || ex.siguiente) : "";
   const lastNote = lastNoteFor(resuelto.hist, dayId, ex, v);
-  const paso = pasoNativo(gym, shown);
+  const paso = esNavy(gym) ? desdeKg(saltoKg(ex.id), ex.u === "kg" ? "kg" : "lb") : pasoNativo(gym, shown);
   const hdrBtn = { width: 40, height: 40, flexShrink: 0, padding: 0, boxSizing: "border-box" };
   const mediaMaq = maqMostrada ? mediaMaquina(maqMostrada, ex) : null;
   const gifV = mediaMaq && mediaMaq.gif ? mediaMaq.v : (v || "main");
@@ -2217,7 +2216,7 @@ const ExCard = ({ ex, dayId, hist, mode, open, onToggle, onCollapse, log, setLog
           )}
           {shown.type === "time" && <VueltaTimer clock={clock} refSec={(plan[dueIdx >= 0 ? dueIdx : plan.length - 1] || {}).r} onVuelta={onVuelta} />}
           {/2 mancuernas|sin peso|2 piernas|mancuerna/.test(lbl) ? <div data-etiqueta style={{ fontSize: 13, lineHeight: "18px", color: C.txt }}>{lbl}</div> : null}
-          {ex.pasos && ex.pasos.length > 1 ? (
+          {!planUnico && ex.pasos && ex.pasos.length > 1 ? (
             <div data-pasos className="flex" style={{ gap: 6, flexWrap: "wrap" }}>
               {ex.pasos.map((p) => {
                 const on = (v || "main") === p.id;
@@ -2245,14 +2244,14 @@ const ExCard = ({ ex, dayId, hist, mode, open, onToggle, onCollapse, log, setLog
                 </div>
               )}
               <div style={{ fontSize: 12, color: C.dim, letterSpacing: 1, fontWeight: 700 }}>{lbl.toUpperCase()} · META {ex.rng[0]}-{ex.rng[1]} {shown.type === "time" ? "SEG" : "REPS"}{retPlan && retPlan.week > chipWeek ? " · " + retPlan.level.pct + "%" : ""}</div>
-              {ex.opts && (
+              {!planUnico && ex.opts && (
                 <div className="flex gap-2" style={{ flexWrap: "wrap" }}>
                   {ex.opts.map((o) => (
                     <Chip key={o.id} on={opt === o.id} onClick={() => { if (o.id !== opt) track("ejercicio_cambiado", { ex: ex.id, dia: dayId, opcion: o.id }); setLog(sellar({ ...log, v, opt: o.id })); }}>{o.n}</Chip>
                   ))}
                 </div>
               )}
-              {ex.alt && !(ex.pasos && ex.pasos.length) && (
+              {!planUnico && ex.alt && !(ex.pasos && ex.pasos.length) && (
                 <button type="button" onClick={() => setLog(sellar({ ...log, v: v === "alt" ? "main" : "alt", sets: [] }))} style={{ alignSelf: "flex-start", minHeight: 32, padding: 0, background: "transparent", color: C.acc, fontSize: 13, fontWeight: 700 }}>{v === "alt" ? "Volver a " + ex.n : "Variante: " + ex.alt.n}</button>
               )}
               {dueIdx >= 0 && (
@@ -2829,6 +2828,7 @@ const Session = ({ hombro, dolorInicio, dayId, hist, planHist, energy, logs, set
                 onCollapse={() => collapseAndAdvance(id)}
                 log={norm(logs[id])} setLog={(l) => setLogs({ ...logs, [id]: l })}
                 onQuitar={ex && ex.extra ? () => onQuitarExtra(id) : null}
+                planUnico={!legado && !sin}
                 fb={fb} onCambio={onCambio} onCambioDismiss={onCambioDismiss} onCambioText={onCambioText} />
             );
           })}
@@ -3786,10 +3786,11 @@ export default function App() {
   const setTrote = (t) => { setTroteRaw(t); stSet("gymu_trote_v1", t); };
   const volver = useMemo(() => regresoStats(hist, mergeById(SEED_RUNS, trote && trote.runs, "id"), new Date(), deviceTimeZone()), [hist, trote]);
   const todayK = dateKey(new Date());
-  const ret = resolveReturn(hist, todayK, regresoUi);
+  /* prefer de gymu_regreso_v1 se conserva en el teléfono y no arma el plan. */
+  const ret = resolveReturn(historialReal(hist), todayK, { ...regresoUi, prefer: "" });
   const pausa = useMemo(() => estadoPausa(hist, todayK), [hist, todayK]);
-  const gap = gapSinceLastGym(hist, todayK);
-  const planHist = planningHist(hist, ret);
+  const gap = gapSinceLastGym(historialReal(hist), todayK);
+  const planHist = hist;
   const saveRegreso = (next) => { setRegresoUi(next); stSet(RKEY, next); };
   const episode = (ret && ret.episodeId) || "";
   const origenRegreso = ret && ret.source === "manual" ? "manual" : "auto";
@@ -4013,14 +4014,17 @@ export default function App() {
     setDolorInicio(h && h.dolor ? Math.max(0, Math.min(10, Number(h.intensidad) || 0)) : 0);
     setHombro(hb);
     setGymSesion(gymSel);
-    const vista = ret && ret.active ? hist : (planHist || hist);
-    const daySeed = sessionDayFull(d, e, hb);
-    const seeded = {};
-    (daySeed && daySeed.ex || []).forEach((ex) => {
-      const variante = varianteDeUltima(vista, d, ex.id, gymSel || HABITUAL_ID, gyms);
-      if (variante && variante !== "main") seeded[ex.id] = { v: variante, sets: [], note: "" };
-    });
-    setDayId(d); setEnergy(e); setLogs(seeded); setSessionNote(""); setSessionAdj([]); setScreen("session");
+    const gymPlan = (gyms || []).find((g) => g.id === gymSel) || null;
+    const day0 = sessionDayFull(d, e, hb);
+    const iniciales = {};
+    if (day0 && gymPlan && !esSinGym(d) && !isModo(e)) {
+      day0.ex.forEach((raw) => {
+        const ex = enNavy(raw, gymPlan);
+        const v = varianteDeUltima(hist, d, ex.id, gymPlan.id, gyms);
+        if (v && v !== "main") iniciales[ex.id] = { v, note: "", sets: [] };
+      });
+    }
+    setDayId(d); setEnergy(e); setLogs(iniciales); setSessionNote(""); setSessionAdj([]); setScreen("session");
     track("sesion_iniciada", { dia: d, gym: gymSel });
   };
   const beginHoy = (target) => {
@@ -4159,8 +4163,10 @@ export default function App() {
           Object.entries(ls || {}).forEach(([id, l]) => {
             if (!l || !l.maquina) return;
             const hechos = (l.sets || []).filter((s) => s && s.done);
-            const top = hechos.reduce((a, s) => ((Number(s.w) || 0) >= (Number(a.w) || 0) ? s : a), hechos[0] || {});
-            cat = registrarMaquina(cat, { nombre: l.maquina, patron: (maquinas[id] && maquinas[id].patron) || "", gymId: gymActivo.id, gymNombre: gymActivo.nombre, exId: id, peso: top.w || 0, unidad: gymActivo.unidad, reps: top.r || 0 });
+            const top = hechos.reduce((a, s) => ((Number(s.wv != null ? s.wv : s.w) || 0) >= (Number(a.wv != null ? a.wv : a.w) || 0) ? s : a), hechos[0] || {});
+            const desde = top && top.u === "kg" ? "kg" : (unidades[id] || "lb");
+            const peso = top && top.u === gymActivo.unidad && top.wv != null ? top.wv : aUnidad(top.wv != null && top.u ? top.wv : (top.w || 0), desde, gymActivo.unidad);
+            cat = registrarMaquina(cat, { nombre: l.maquina, patron: (maquinas[id] && maquinas[id].patron) || "", gymId: gymActivo.id, gymNombre: gymActivo.nombre, exId: id, peso, unidad: gymActivo.unidad, reps: top.r || 0 });
           });
           setCatalogo(cat);
           stSet(MAQ_KEY, cat);
