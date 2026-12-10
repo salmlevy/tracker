@@ -20,20 +20,21 @@ async function gifVisible(img) {
 }
 
 test("cada calentamiento muestra su gif y se puede ampliar", async ({ page }, info) => {
-  test.setTimeout(240000);
+  test.setTimeout(180000);
   for (const [nombre, ids] of Object.entries(CALOR)) {
     await empezar(page, nombre);
     for (const id of ids) {
-      const card = page.locator("[data-ex-id='" + id + "']");
-      await card.scrollIntoViewIfNeeded();
-      const img = card.locator("[data-gif-mini] img");
-      await gifVisible(img);
-      const src = await img.getAttribute("src");
-      expect(src, id).toMatch(/\.gif/);
-      const caja = await card.locator("[data-gif-mini]").boundingBox();
-      expect(caja.width).toBeGreaterThan(60);
-      expect(caja.height).toBeGreaterThan(60);
+      const img = page.locator("[data-ex-id='" + id + "'] [data-gif-mini] img");
+      await img.scrollIntoViewIfNeeded();
+      await expect(img).toHaveAttribute("src", /\.gif/);
+      const caja = await page.locator("[data-ex-id='" + id + "'] [data-gif-mini]").boundingBox();
+      expect(caja.width, id).toBeGreaterThan(60);
+      expect(caja.height, id).toBeGreaterThan(60);
     }
+    await expect.poll(async () => page.evaluate((wanted) => wanted.filter((id) => {
+      const img = document.querySelector("[data-ex-id='" + id + "'] [data-gif-mini] img");
+      return !!(img && img.complete && img.naturalWidth > 0);
+    }).length, ids), { timeout: 20000 }).toBe(ids.length);
   }
   await empezar(page, "Push");
   const mini = page.locator("[data-ex-id='wA1'] [data-gif-mini]");
