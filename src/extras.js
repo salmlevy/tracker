@@ -7,7 +7,7 @@ import { esCargaAxial } from "./gyms.js";
 
 export const EXTRAS_IDS = {
   A: ["a4", "a7"],
-  B: ["b8", "b11"],
+  B: ["b3", "b6"],
   C: ["c6", "c10"],
 };
 

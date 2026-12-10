@@ -39,6 +39,9 @@ for (const id of ["A", "B", "C"]) {
   if (id === "A") {
     assert.ok(min.trabajo >= 43 && min.trabajo <= 50, id + " trabajo " + min.trabajo);
     assert.ok(min.total >= 51 && min.total <= 60, id + " total " + min.total);
+  } else if (id === "B") {
+    assert.ok(min.trabajo >= 45 && min.trabajo <= 49, id + " trabajo " + min.trabajo);
+    assert.ok(min.total >= 57 && min.total <= 61, id + " total " + min.total);
   } else {
     assert.ok(min.trabajo >= 48 && min.trabajo <= 54, id + " trabajo " + min.trabajo);
     assert.ok(min.total >= 56 && min.total <= 64, id + " total " + min.total);
@@ -63,7 +66,23 @@ assert.equal(previewSrc(diaUnico("A").ex.find((e) => e.id === "h4"), "main"), "/
 const trabajo = (id) => diaUnico(id).ex.filter((e) => !e.warm).map((e) => [e.id, e.nSets]);
 assert.deepEqual(trabajo("A"), [["a1", 4], ["a6", 3], ["a3", 3], ["a5", 5], ["a14", 4], ["a10", 3]]);
 assert.equal(trabajo("A").reduce((t, [, n]) => t + n, 0), 22);
-assert.deepEqual(trabajo("B"), [["b1", 4], ["b2", 4], ["b4", 4], ["b3", 3], ["b10", 3], ["b5", 3], ["b6", 4], ["b7", 3], ["b9", 3]]);
+assert.deepEqual(trabajo("B"), [["b10", 3], ["b1", 3], ["b2", 3], ["b4", 3], ["a12r", 3], ["b8", 3], ["b7", 2], ["b9", 2]]);
+const pull = diaUnico("B");
+assert.equal(pull.ex.some((e) => ["b3", "b5", "b6", "b11"].includes(e.id)), false);
+assert.equal(DAYS.B.ex.some((e) => e.id === "b5"), true);
+assert.equal(DAYS.B.ex.some((e) => e.id === "b3"), true);
+assert.equal(DAYS.B.ex.some((e) => e.id === "b11"), true);
+assert.equal(pull.ex.find((e) => e.id === "b10").nota, "Usa más asistencia: buscamos 5 a 8 repeticiones limpias.");
+assert.equal(pull.ex.find((e) => e.id === "b10").agarre, "neutro");
+assert.deepEqual(pull.ex.find((e) => e.id === "a12r").opts.map((o) => o.id), ["polea", "pajaro", "cruzada"]);
+assert.equal(pull.ex.find((e) => e.id === "a12r").optDefault, "polea");
+assert.equal(pull.secs.find((s) => s.par === "face-curl").ids.join(), "a12r,b8");
+assert.equal(pull.secs.find((s) => s.par === "martillo-birddog").ids.join(), "b7,b9");
+assert.equal(previewSrc(pull.ex.find((e) => e.id === "a12r"), "main", "pajaro"), CLIPS_CDN + "delts/dumbbell-incline-rear-lateral-raise.gif");
+assert.equal(previewSrc(pull.ex.find((e) => e.id === "a12r"), "main", "cruzada"), CLIPS_CDN + "delts/cable-standing-cross-over-high-reverse-fly.gif");
+assert.equal(previewSrc(pull.ex.find((e) => e.id === "b10"), "main"), CLIPS_CDN + "lats/assisted-parallel-close-grip-pull-up.gif");
+const minB = minutosDe(pull);
+assert.ok(minB.total >= 58 && minB.total <= 60, "pull total " + minB.total);
 assert.deepEqual(trabajo("C"), [["c1", 3], ["c13", 2], ["c8", 3], ["c2", 3], ["c3", 3], ["c4", 3], ["c5", 2], ["c14", 3], ["c15", 2], ["c12", 2], ["c16", 2]]);
 const legs = diaUnico("C");
 assert.equal(legs.ex.some((e) => ["c6", "c7", "c9", "c10", "c11"].includes(e.id)), false);
@@ -120,7 +139,7 @@ assert.equal(conDolorEnFondos(push, false), push);
 assert.equal(DAYS.A.ex.some((e) => e.id === "a2"), true);
 assert.equal(DAYS.A.ex.some((e) => e.id === "a8"), true);
 assert.equal(DAYS.A.ex.some((e) => e.id === "a9"), true);
-assert.equal(diaUnico("B").ex.some((e) => e.id === "b5"), true);
+assert.equal(diaUnico("B").ex.some((e) => e.id === "b10"), true);
 assert.equal(diaUnico("C").ex.some((e) => e.id === "c1"), true);
 assert.equal(diaUnico("C").ex.some((e) => e.id === "c8"), true);
 assert.equal(diaUnico("C").ex.some((e) => e.id === "c12"), true);

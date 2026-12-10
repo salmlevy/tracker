@@ -127,8 +127,12 @@ export const CLIPS = {
   "a3r~alt": "delts/lever-military-press.gif",
   a5r: "delts/dumbbell-full-can-lateral-raise.gif",
   "a5r~alt": "delts/cable-one-arm-lateral-raise.gif",
-  /* Mismo face pull que h5. Sin el gif de polea alta. */
+  /* Mismo face pull que h5. Sin el gif de polea alta.
+     Pájaro: las dos mancuernas, pecho en el banco inclinado.
+     Polea cruzada: de pie, cables altos cruzados. */
   "a12r~alt": "delts/band-standing-rear-delt-row.gif",
+  "a12r~pajaro": "delts/dumbbell-incline-rear-lateral-raise.gif",
+  "a12r~cruzada": "delts/cable-standing-cross-over-high-reverse-fly.gif",
   b1r: "lats/cable-lateral-pulldown-with-v-bar.gif",
   "b1r~alt": "lats/cable-one-arm-pulldown.gif",
   b2r: "upper-back/cable-seated-row.gif",
@@ -245,6 +249,9 @@ export function previewSrc(ex, v, opt, maquina) {
   /* 14 nov 2026, Navy: b5 es chin-up con banda de goma, no la máquina de asistencia.
      El catálogo no tiene el agarre supino con banda; esta es la de banda en las rodillas.
      https://github.com/JahelCuadrado/ExerciseGymGifsDB/blob/v1.1.0/lats/band-assisted-pull-up.gif */
+  if (ex.id === "b10" && ex.agarre === "neutro" && ex.type !== "band" && !ex.pasos) {
+    return CLIPS_CDN + "lats/assisted-parallel-close-grip-pull-up.gif";
+  }
   if ((ex.id === "b5" || ex.id === "b10") && (ex.type === "band" || ex.pasos)) {
     const libre = v === "alt" || v === "libre" || v === "neg" || v === "iso";
     const file = libre

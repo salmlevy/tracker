@@ -348,8 +348,25 @@ const NOTA_LEGS = {
   c16: "Ligero y con poco recorrido. Si molesta la espalda, se quita.",
 };
 
-const TRABAJO = {
-  B: [["b1", 4], ["b2", 4], ["b4", 4], ["b3", 3], ["b10", 3], ["b5", 3], ["b6", 4], ["b7", 3], ["b9", 3]],
+/* Pull. El calentamiento no cambia. b3, b5 y b6 siguen en el catálogo.
+   b11 no entra. Sin encogimientos. */
+const PULL = [
+  { t: "Dominada", note: "Solo. 2 min entre series.", ids: [["b10", 3]], descanso: 120 },
+  { t: "Jalón", note: "Solo. 2 min entre series.", ids: [["b1", 3]], descanso: 120 },
+  { t: "Remo", note: "Solo. 2 min entre series.", ids: [["b2", 3]], descanso: 120 },
+  { t: "Pecho apoyado", note: "Solo. 2 min entre series.", ids: [["b4", 3]], descanso: 120 },
+  { t: "Par", note: "Alterna una serie de cada uno. 75 s al terminar el par.", ids: [["a12r", 3], ["b8", 3]], descanso: 75, par: "face-curl" },
+  { t: "Par · brazos", note: "Alterna una serie de cada uno. 75 s al terminar el par.", ids: [["b7", 2], ["b9", 2]], descanso: 75, par: "martillo-birddog" },
+];
+
+const RANGO_PULL = {
+  b10: [5, 8],
+  a12r: [12, 15],
+};
+
+const NOTA_PULL = {
+  b10: "Usa más asistencia: buscamos 5 a 8 repeticiones limpias.",
+  b1: "Agarre semi-neutro.",
 };
 
 const GRUPO = {
@@ -364,6 +381,7 @@ const GRUPO = {
 function catalogo() {
   const map = {};
   Object.values(DAYS).forEach((day) => day.ex.forEach((ex) => { map[ex.id] = ex; }));
+  Object.values(rehabEx()).forEach((ex) => { if (!map[ex.id]) map[ex.id] = ex; });
   return map;
 }
 
@@ -374,9 +392,10 @@ function armarEjercicio(byId, id, n, extra) {
   if (id === "a5" && !cues.some((c) => /sentado/i.test(c))) cues.unshift("Sentado, espalda en el respaldo");
   const nota = id === "a10"
     ? "Baja solo hasta que el brazo quede paralelo al piso; si molesta el hombro o la clavícula, cambia a pec deck"
-    : (NOTA_LEGS[id] || src.nota);
+    : (NOTA_PULL[id] || NOTA_LEGS[id] || src.nota);
+  if (nota && id === "b1" && !cues.some((c) => /semi-neutro/i.test(c))) cues.unshift(nota);
   if (id === "a10" && !cues.some((c) => /paralelo al piso/i.test(c))) cues.unshift(nota);
-  const rng = RANGO_LEGS[id] || src.rng;
+  const rng = RANGO_PULL[id] || RANGO_LEGS[id] || src.rng;
   const prev = id === "c12"
     ? [[12.5 / LB2KG, 10], [12.5 / LB2KG, 10]]
     : src.prev;
@@ -390,6 +409,15 @@ function armarEjercicio(byId, id, n, extra) {
     arranqueKg: id === "c12" ? 12.5 : src.arranqueKg,
     nSets: n,
     maxSets: n,
+    ...(id === "b10" ? { agarre: "neutro", metaAsistencia: true } : {}),
+    ...(id === "a12r" ? {
+      warm: false,
+      rehab: false,
+      fresh: false,
+      elegir: true,
+      optDefault: "polea",
+      opts: [{ id: "polea", n: "Face pull" }, { id: "pajaro", n: "Pájaro" }, { id: "cruzada", n: "Polea cruzada" }],
+    } : {}),
     ...extra,
   };
 }
@@ -420,7 +448,7 @@ export function diaUnico(dayId) {
     ids: warm.map((e) => e.id),
   }];
   let work;
-  const bloques = dayId === "A" ? PUSH : dayId === "C" ? LEGS : null;
+  const bloques = dayId === "A" ? PUSH : dayId === "B" ? PULL : dayId === "C" ? LEGS : null;
   if (bloques) {
     work = [];
     bloques.forEach((sec) => {

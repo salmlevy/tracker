@@ -12,9 +12,11 @@ export function esNavy(gym) {
 
 function pasosPull(nombre, agarre) {
   const supino = agarre === "supino";
-  const barra = supino
-    ? "Agarre supino: palmas hacia ti"
-    : "Agarre prono: palmas hacia afuera";
+  const barra = agarre === "neutro"
+    ? "Agarre neutro: palmas enfrentadas"
+    : supino
+      ? "Agarre supino: palmas hacia ti"
+      : "Agarre prono: palmas hacia afuera";
   return [
     {
       id: "main",
@@ -78,17 +80,23 @@ function pasosPull(nombre, agarre) {
 export function pullEnNavy(ex, gym) {
   if (!ex || !esNavy(gym) || (ex.id !== "b5" && ex.id !== "b10")) return ex;
   const supino = ex.id === "b5";
-  const pasos = pasosPull(supino ? "Chin-up" : "Pull-up", supino ? "supino" : "prono");
+  const agarre = ex.agarre === "neutro" ? "neutro" : (supino ? "supino" : "prono");
+  const pasos = pasosPull(supino ? "Chin-up" : "Pull-up", agarre);
   const banda = pasos[0];
   const libre = pasos[3];
+  const asistencia = !!ex.metaAsistencia;
   return {
     ...ex,
     n: banda.n,
     lbl: banda.lbl,
     type: "band",
-    rng: banda.rng,
-    cues: banda.cues,
-    siguiente: banda.siguiente,
+    rng: asistencia && ex.rng ? ex.rng : banda.rng,
+    cues: asistencia ? [
+      "Agarre neutro: palmas enfrentadas",
+      "Banda de goma. Más asistencia para llegar a 5-8 reps limpias",
+      "Sin peso y sin lastre",
+    ] : banda.cues,
+    siguiente: asistencia ? "" : banda.siguiente,
     pasos,
     alt: { n: libre.n, lbl: libre.lbl, type: "body", factor: 0, cues: libre.cues },
   };

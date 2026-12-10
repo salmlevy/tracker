@@ -915,6 +915,29 @@ test("día C en Navy: la sesión pasada es la de ese gym, no la de EW", async ({
   expect(overlap(await pasada2.boundingBox(), await page.locator(".app-tabs").boundingBox())).toBe(false);
 });
 
+test("pull: pares, pájaro y dominada con más asistencia", async ({ page }) => {
+  test.setTimeout(90000);
+  await page.goto("/");
+  await page.locator("[data-tab='pesas']").click();
+  await page.getByRole("button", { name: /Pull/ }).click();
+  await page.getByRole("button", { name: "Empezar Pull" }).click();
+  await page.locator("[data-esfuerzo-ask]").getByRole("radio", { name: "No" }).click();
+  const ids = await page.locator("[data-ex-id]").evaluateAll((els) => els.map((el) => el.getAttribute("data-ex-id")));
+  const work = ids.filter((id) => !["h4", "wEsc", "wRotE", "wRotI", "wB1", "wB2"].includes(id));
+  expect(work).toEqual(["b10", "b1", "b2", "b4", "a12r", "b8", "b7", "b9"]);
+  await expect(page.locator("[data-ex-id='b10']")).toContainText("más asistencia");
+  await expect(page.locator("[data-seccion='Par']").first()).toContainText("75 s");
+  const face = page.locator("[data-ex-id='a12r']");
+  await face.scrollIntoViewIfNeeded();
+  await expect(face.getByRole("radio", { name: "Face pull" })).toHaveAttribute("aria-checked", "true");
+  await face.getByRole("radio", { name: "Pájaro" }).click();
+  await expect(face.locator("[data-gif-mini] img")).toHaveAttribute("src", /dumbbell-incline-rear-lateral-raise\.gif/);
+  await face.getByRole("radio", { name: "Polea cruzada" }).click();
+  await expect(face.locator("[data-gif-mini] img")).toHaveAttribute("src", /cable-standing-cross-over-high-reverse-fly\.gif/);
+  await expect(page.locator("[data-ex-id='b11']")).toHaveCount(0);
+  await expect(page.locator("[data-ex-id='b5']")).toHaveCount(0);
+});
+
 test("legs: par, rueda o body saw, y los gif nuevos", async ({ page }) => {
   test.setTimeout(90000);
   await page.goto("/");
@@ -1111,27 +1134,29 @@ test("b5 en Navy es chin-up con banda, sin campo de peso", async ({ page }, info
     ayer.setDate(ayer.getDate() - 1);
     localStorage.setItem("trk_gymu_history_v1", JSON.stringify([{
       day: "B", date: ayer.toISOString().slice(0, 10), gymId: "gym-technogym",
-      logs: { b5: { v: "main", note: "El asistido es con bandas de goma sin peso", sets: [{ w: 31.8, r: 6, done: true }, { w: 31.8, r: 4, done: true }, { w: 31.8, r: 4, done: true }] } },
+      logs: { b10: { v: "main", note: "El asistido es con bandas de goma sin peso", sets: [{ w: 31.8, r: 6, done: true }, { w: 31.8, r: 4, done: true }, { w: 31.8, r: 4, done: true }] } },
     }]));
   });
   await page.goto("/");
   await page.locator("[data-tab='pesas']").click();
   await page.getByRole("button", { name: /Pull/ }).click();
   await page.getByRole("button", { name: "Empezar Pull" }).click();
-  const card = page.locator("[data-ex-id='b5']");
+  await expect(page.locator("[data-ex-id='b5']")).toHaveCount(0);
+  const card = page.locator("[data-ex-id='b10']");
   await card.scrollIntoViewIfNeeded();
   const abrir = card.getByRole("button", { name: "Abrir ejercicio" });
   if (await abrir.count()) await abrir.click();
-  await expect(card).toContainText("Chin-up con banda");
+  await expect(card).toContainText("Pull-up con banda");
+  await expect(card).toContainText("más asistencia");
   await page.evaluate(() => {
-    const el = document.querySelector("[data-ex-id='b5']");
+    const el = document.querySelector("[data-ex-id='b10']");
     const sc = document.querySelector(".app-scroll");
     const head = document.querySelector(".sess-head");
     if (!el || !sc || !head) return;
     sc.scrollTop += el.getBoundingClientRect().top - head.getBoundingClientRect().bottom - 8;
   });
-  const titulo = card.getByRole("button", { name: "Cerrar ejercicio" }).locator("span");
-  const tituloOk = await titulo.evaluate((el) => el.textContent === "Chin-up con banda" && el.scrollHeight <= el.clientHeight + 2);
+  const titulo = card.getByRole("button", { name: "Cerrar ejercicio" }).locator("span").first();
+  const tituloOk = await titulo.evaluate((el) => el.textContent === "Pull-up con banda" && el.scrollHeight <= el.clientHeight + 2);
   expect(tituloOk).toBe(true);
   const tituloBox = await titulo.boundingBox();
   const headBox = await page.locator(".sess-head").boundingBox();
@@ -1142,7 +1167,7 @@ test("b5 en Navy es chin-up con banda, sin campo de peso", async ({ page }, info
   await expect(card.locator("[data-gif-mini] img")).toHaveAttribute("src", /band-assisted-pull-up/);
   await expect(card.locator("[data-sesion-pasada]")).toContainText("6");
   await expect(card.locator("[data-sesion-pasada]")).not.toContainText("31.8");
-  await expect(card.locator("[data-siguiente]")).toHaveText("siguiente: negativas");
+  await expect(card.locator("[data-siguiente]")).not.toContainText("negativas");
   const fila = card.locator("[data-serie-fila]").first();
   const reps = fila.locator("[data-set-input='reps']");
   await reps.fill("7");
@@ -1288,14 +1313,14 @@ test("la pregunta de esfuerzo cabe al cerrar, en el iPhone", async ({ page }, in
   await page.getByRole("button", { name: "Volver al inicio" }).click();
   await page.getByRole("button", { name: /Pull/ }).click();
   await page.getByRole("button", { name: "Empezar Pull" }).click();
-  const b5 = page.locator("[data-ex-id='b5']");
-  await b5.scrollIntoViewIfNeeded();
-  const abrir = b5.getByRole("button", { name: "Abrir ejercicio" });
+  const b10 = page.locator("[data-ex-id='b10']");
+  await b10.scrollIntoViewIfNeeded();
+  const abrir = b10.getByRole("button", { name: "Abrir ejercicio" });
   if (await abrir.count()) await abrir.click();
-  await expect(b5.locator("[data-pasos]")).toHaveCount(0);
-  await expect(b5.getByRole("button", { name: /Variante:/ })).toHaveCount(0);
-  if (info.project.name === "iphone-se-light-chromium") await b5.screenshot({ path: "/opt/cursor/artifacts/b5-pasos-se-claro.png" });
-  if (info.project.name === "iphone-se-dark-webkit") await b5.screenshot({ path: "/opt/cursor/artifacts/b5-pasos-se-oscuro.png" });
+  await expect(b10.locator("[data-pasos]")).toHaveCount(0);
+  await expect(b10.getByRole("button", { name: /Variante:/ })).toHaveCount(0);
+  if (info.project.name === "iphone-se-light-chromium") await b10.screenshot({ path: "/opt/cursor/artifacts/b5-pasos-se-claro.png" });
+  if (info.project.name === "iphone-se-dark-webkit") await b10.screenshot({ path: "/opt/cursor/artifacts/b5-pasos-se-oscuro.png" });
 });
 
 test("un borrador con modo abre la rutina única y conserva las series", async ({ page }) => {
