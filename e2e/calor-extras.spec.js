@@ -21,6 +21,7 @@ async function gifVisible(img) {
 
 test("cada calentamiento muestra su gif y se puede ampliar", async ({ page }, info) => {
   test.setTimeout(180000);
+  await page.addInitScript(() => { try { localStorage.removeItem("trk_gymu_draft_v4"); } catch { /* seguir */ } });
   for (const [nombre, ids] of Object.entries(CALOR)) {
     await empezar(page, nombre);
     for (const id of ids) {

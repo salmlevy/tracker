@@ -431,6 +431,7 @@ const ESCALA = [
 
 test("una rutina: texto, input y scroll en A, B y C", async ({ page }) => {
   test.setTimeout(180000);
+  await page.addInitScript(() => { try { localStorage.removeItem("trk_gymu_draft_v4"); } catch { /* seguir */ } });
   for (const dia of ESCALA) {
         await page.goto("/");
         await page.locator("[data-tab='pesas']").click();

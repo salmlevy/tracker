@@ -2053,13 +2053,15 @@ const ExCard = ({ ex, dayId, hist, mode, open, onToggle, onCollapse, log, setLog
   const [clock, setClock] = useState(null);
   const [writingFb, setWritingFb] = useState(false);
   const writingId = useRef("");
-  const opt = resolveOpt(log.opt, lastOptFor(hist, dayId, ex, v), ex);
+  const lastOpt = lastOptFor(hist, dayId, ex, v);
+  const opt = resolveOpt(log.opt, lastOpt, ex);
   useEffect(() => { setFlash(null); setShowInfo(false); }, [v]);
   useEffect(() => { setFlash(null); if (!open) setMas(false); }, [open]);
   useEffect(() => {
     if (!ex.opts || !opt || log.opt === opt) return;
+    if (!lastOpt || lastOpt !== opt) return;
     setLog(sellar({ ...log, v, opt }));
-  }, [opt]); // eslint-disable-line
+  }, [opt, lastOpt]); // eslint-disable-line
 
   const curAt = (k) => (sets[k] ? sets[k] : { w: plan[k].w, r: plan[k].r, wv: plan[k].wv, u: plan[k].u, f: true, done: false });
   const dueIdx = dueSetIndex(sets, total);
