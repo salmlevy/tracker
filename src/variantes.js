@@ -12,6 +12,7 @@ export const ALT_CUES = {
   a8: ["Sentado, mancuerna detrás de la cabeza", "Codos apuntan al techo y no se abren", "Lumbar apoyada en el respaldo"],
   a9: ["Tronco apoyado en el banco", "Codo fijo, estira el antebrazo atrás", "No gires el hombro para ayudar"],
   a10: ["Manos en el banco, pies cerca", "Baja poco, con los codos hacia atrás", "Hombros lejos de las orejas"],
+  a14: ["Sentado, una mancuerna detrás de la cabeza", "Codos apuntan al techo y no se abren", "La espalda sigue apoyada en el respaldo"],
   a11: ["Cuerpo en línea, de puntas de pie", "Baja el pecho con control", "Si pincha el hombro, vuelve a las rodillas"],
   b1: ["Polea alta, brazos casi rectos", "Arco hacia abajo hasta el muslo", "Lumbar quieta, sin arquear"],
   b2: ["Pecho apoyado en el pad", "Jala al abdomen y aprieta escápulas", "No empujes con la lumbar"],
@@ -36,6 +37,10 @@ export const ALT_CUES = {
   c12: ["Empuja hacia arriba, no al frente", "Resiste el giro con los brazos arriba", "Cadera quieta, sin flexión lumbar"],
   c9: ["Rodillas y antebrazos apoyados", "Cadera en línea con el tronco", "Glúteo apretado y respira"],
   c10: ["Lleva las rodillas hacia el pecho", "Lumbar pegada, sin impulso", "Baja las piernas con control"],
+  c13: ["Sin peso, un paso adelante corto", "El tronco no se cae hacia la rodilla", "Empuja el piso para volver"],
+  c14: ["Banda que te ayuda a volver", "De rodillas, recorrido corto", "Si duele la espalda, paras"],
+  c15: ["Cuerpo más vertical, apoyado", "La cadera no cae", "Sostén menos tiempo si hace falta"],
+  c16: ["Sentado, polea alta", "Flexión corta del tronco", "Sin tirar de la lumbar"],
   h1: ["Polea a la altura del codo", "Codo pegado al torso, toalla si hace falta", "Gira el antebrazo hacia afuera, lento", "Peso bajo, sin dolor arriba de 3/10"],
   h2: ["Sentado, polea a la altura del codo", "Codo pegado al costado", "Gira el antebrazo hacia el abdomen", "Peso ligero, hombro abajo"],
   h3: ["Polea baja, pulgar arriba", "Sube en el plano escapular solo hasta 60°", "Sentado, lumbar en el respaldo"],
@@ -59,6 +64,10 @@ export const OPT_CUES = {
   c10: {
     flat: ["Banco plano, no declinado", "Lumbar pegada al banco", "Sube la pelvis, no el pecho", "Si las reps se estancan, pasa al declive"],
     dec10: ["Banco en declive de unos 10°", "Lumbar pegada en todo el recorrido", "Sube la pelvis con control", "Baja lento, sin despegar la espalda"],
+  },
+  c14: {
+    rueda: ["De rodillas, rueda al frente", "Solo hasta donde la lumbar sigue neutra", "Vuelve con el abdomen"],
+    saw: ["Antebrazos en el roller o en el piso", "El cuerpo se desplaza atrás y vuelve", "La cadera no se hunde"],
   },
 };
 

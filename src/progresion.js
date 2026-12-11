@@ -1,6 +1,14 @@
 /* Siguiente carga a partir de la sesión anterior. No reescribe el historial.
-   Si todas las series llegaron al tope de reps, sube el incremento.
-   Si todas entraron al rango, suma una rep. Si alguna se quedó corta, se mantiene. */
+   Doble progresión de hipertrofia: primero sube repeticiones hasta el tope
+   del rango y, al lograrlo, sube un incremento real del equipo y vuelve
+   a la base del rango. El peso sugerido siempre cae en el salto de la máquina. */
+
+function enSalto(w, step) {
+  const n = Number(w) || 0;
+  const s = Number(step) > 0 ? Number(step) : 5;
+  if (!(n > 0)) return 0;
+  return Math.max(0, Math.round(n / s) * s);
+}
 
 export function pasoSiguiente(w, r, opts) {
   const o = opts || {};
@@ -18,11 +26,18 @@ export function pasoSiguiente(w, r, opts) {
     return { w: 0, r: R };
   }
   if (type === "assist") {
-    if (R >= hi) return { w: Math.max(st, W - st), r: lo };
+    if (!(W > 0)) return { w: 0, r: R };
+    if (R >= hi) return { w: Math.max(st, enSalto(W - st, st)), r: lo };
     if (R >= lo) return { w: W, r: Math.min(hi, R + 1) };
     return { w: W, r: R };
   }
-  if (R >= hi) return { w: W + st, r: lo };
+  if (!(W > 0)) {
+    if (R >= hi) return { w: 0, r: hi };
+    if (R >= lo) return { w: 0, r: Math.min(hi, R + 1) };
+    return { w: 0, r: R };
+  }
+  /* El peso ya hecho se queda igual. Solo el salto nuevo cae en el incremento. */
+  if (R >= hi) return { w: enSalto(W + st, st), r: lo };
   if (R >= lo) return { w: W, r: Math.min(hi, R + 1) };
   return { w: W, r: R };
 }

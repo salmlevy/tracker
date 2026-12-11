@@ -58,8 +58,8 @@ const ex = (id) => ({ id });
 
 const c1 = lastTwoGym(hist, "C", ex("c1"), "main", TECHNOGYM_ID, gyms);
 assert.equal(c1.length, 1, "solo hay un día C en Navy");
-assert.deepEqual(c1[0].map((s) => s[0]), [573.2, 661.4, 749.6, 837.8]);
-assert.equal(textoSesionPasada(c1[0], "lb", "kg", "weight"), "sesión pasada: 260×10 · 300×10 · 340×10 · 380×10 kg");
+assert.deepEqual(c1[0].map((s) => s[0]), [286.6, 330.7, 374.8, 418.9]);
+assert.equal(textoSesionPasada(c1[0], "lb", "kg", "weight"), "sesión pasada: 130×10 · 150×10 · 170×10 · 190×10 kg");
 assert.doesNotMatch(textoSesionPasada(c1[0], "lb", "kg", "weight"), /180|275|999/);
 
 const c2 = lastTwoGym(hist, "C", ex("c2"), "alt", TECHNOGYM_ID, gyms);
@@ -85,7 +85,7 @@ const conGym = {
   logs: { c1: { v: "main", sets: [hecho(286.6, 10), { ...hecho(999, 10), gymId: HABITUAL_ID }, hecho(418.9, 10)] } },
 };
 assert.equal(sesionTocaGym(conGym, TECHNOGYM_ID, gyms), true);
-assert.deepEqual(lastTwoGym([ew, conGym], "C", ex("c1"), "main", TECHNOGYM_ID, gyms)[0].map((s) => s[0]), [573.2, 837.8]);
+assert.deepEqual(lastTwoGym([ew, conGym], "C", ex("c1"), "main", TECHNOGYM_ID, gyms)[0].map((s) => s[0]), [286.6, 418.9]);
 assert.equal(JSON.stringify(navy.logs.c1.sets[0].gymId), undefined);
 assert.equal(navy.gymId, undefined);
 
@@ -105,8 +105,8 @@ const ewA = { date: "2026-10-28", day: "A", logs: { a1: { v: "main", sets: [hech
 const ewAdespues = { date: "2026-11-09", day: "A", gymId: "habitual", logs: { a1: { v: "main", sets: [hecho(999, 8)] } } };
 const gymsA = asegurarGyms([], [nov6]);
 const a1nov6 = lastTwoGym([ewA, nov6, ewAdespues], "A", ex("a1"), "main", TECHNOGYM_ID, gymsA);
-assert.deepEqual(a1nov6[0].map((s) => s[0]), [66.1, 66.1, 160]);
-assert.equal(textoSesionPasada(a1nov6[0], "lb", "kg", "weight"), "sesión pasada: 30×10 · 30×10 · 72.5×8 kg");
+assert.deepEqual(a1nov6[0].map((s) => s[0]), [66.1, 66.1]);
+assert.equal(textoSesionPasada(a1nov6[0], "lb", "kg", "weight"), "sesión pasada: 30×10 · 30×10 kg");
 
 /* Sin nota y sin gymId: respaldo del mismo día, nunca un gymId distinto. */
 const suelta = { date: "2026-08-14", day: "A", logs: { a4: { v: "main", sets: [hecho(22, 11)] } } };

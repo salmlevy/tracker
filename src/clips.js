@@ -20,6 +20,8 @@ export const CLIPS = {
   "a8~alt": "triceps/dumbbell-seated-triceps-extension.gif",
   a9: "triceps/cable-pushdown-with-rope-attachment.gif",
   "a9~alt": "triceps/dumbbell-kickback.gif",
+  a14: "triceps/cable-overhead-triceps-extension-rope-attachment.gif",
+  "a14~alt": "triceps/dumbbell-seated-triceps-extension.gif",
   a10: "pectorals/assisted-chest-dip-kneeling.gif",
   "a10~alt": "triceps/bench-dip-knees-bent.gif",
   a11: "pectorals/kneeling-push-up-male.gif",
@@ -49,7 +51,7 @@ export const CLIPS = {
   /* Prensa horizontal, sentado, empuje hacia adelante. El catálogo no tiene
      la de dos piernas; esta es la misma máquina con una pierna.
      ExerciseGymGifsDB v1.1.0, el repo solo organiza los GIF de sus autores. */
-  c1: "glutes/sled-45-leg-press.gif",
+  c1: "glutes/lever-horizontal-one-leg-press.gif",
   "c1~alt": "glutes/sled-45-degrees-one-leg-press.gif",
   c2: "hamstrings/lever-lying-leg-curl.gif",
   "c2~alt": "hamstrings/standing-single-leg-curl.gif",
@@ -65,7 +67,7 @@ export const CLIPS = {
   c7: "/previews/c7.gif",
   "c7~alt": "abs/cable-kneeling-crunch.gif",
   /* 16 nov: pantorrilla en la prensa, las dos piernas. No es el calf sentado ni una sola pierna. */
-  c8: "calves/sled-calf-press-on-leg-press.gif",
+  c8: "calves/lever-seated-squat-calf-raise-on-leg-press-machine.gif",
   "c8~alt": "calves/lever-standing-calf-raise.gif",
   /* No hay en el catálogo una extensión de cadera de pie con la otra pierna
      solo en el piso. El de palanca es arrodillado. Se deja el video local. */
@@ -75,6 +77,16 @@ export const CLIPS = {
   "c12~alt": "abs/band-vertical-pallof-press.gif",
   c9: "abs/weighted-front-plank.gif",
   "c9~alt": "abs/kneeling-plank-tap-shoulder-male.gif",
+  c13: "glutes/dumbbell-rear-lunge.gif",
+  "c13~alt": "glutes/forward-lunge-male.gif",
+  c14: "abs/wheel-rollerout.gif",
+  "c14~alt": "abs/band-assisted-wheel-rollerout.gif",
+  "c14~rueda": "abs/wheel-rollerout.gif",
+  "c14~saw": "abs/roller-body-saw.gif",
+  c15: "abs/side-bridge-v-2.gif",
+  "c15~alt": "abs/bodyweight-incline-side-plank.gif",
+  c16: "abs/cable-kneeling-crunch.gif",
+  "c16~alt": "abs/cable-seated-crunch.gif",
   c10: "abs/reverse-crunch.gif",
   "c10~flat": "abs/reverse-crunch.gif",
   "c10~dec10": "abs/decline-crunch.gif",
@@ -115,8 +127,12 @@ export const CLIPS = {
   "a3r~alt": "delts/lever-military-press.gif",
   a5r: "delts/dumbbell-full-can-lateral-raise.gif",
   "a5r~alt": "delts/cable-one-arm-lateral-raise.gif",
-  /* Mismo face pull que h5. Sin el gif de polea alta. */
+  /* Mismo face pull que h5. Sin el gif de polea alta.
+     Pájaro: las dos mancuernas, pecho en el banco inclinado.
+     Polea cruzada: de pie, cables altos cruzados. */
   "a12r~alt": "delts/band-standing-rear-delt-row.gif",
+  "a12r~pajaro": "delts/dumbbell-incline-rear-lateral-raise.gif",
+  "a12r~cruzada": "delts/cable-standing-cross-over-high-reverse-fly.gif",
   b1r: "lats/cable-lateral-pulldown-with-v-bar.gif",
   "b1r~alt": "lats/cable-one-arm-pulldown.gif",
   b2r: "upper-back/cable-seated-row.gif",
@@ -178,6 +194,38 @@ export const SIN_GYM_CLIPS = {
 };
 Object.assign(CLIPS, SIN_GYM_CLIPS);
 
+/* Calentamiento de la rutina única. El catálogo v1.1.0 se usa solo cuando
+   el GIF es ese gesto: apretón de pecho con las palmas juntas, y puente
+   de glúteo en el piso. El resto son isométricos sin un GIF exacto ahí
+   (pared, escápulas, tríceps sentado, remo y curl sin carga, cuádriceps
+   sentado). Esos viven en /previews, mismo estilo: figura en gris, músculo
+   en rojo, 360 px, fondo blanco, sin peso y sin carga axial. */
+export const CALOR_CLIPS = {
+  h4: "/previews/h4.gif",
+  "h4~alt": "/previews/h4-alt.gif",
+  wEsc: "/previews/wEsc.gif",
+  "wEsc~alt": "/previews/wEsc-alt.gif",
+  wA1: "pectorals/isometric-chest-squeeze.gif",
+  "wA1~alt": "/previews/wA1-alt.gif",
+  wA2: "/previews/wA2.gif",
+  "wA2~alt": "/previews/wA2-alt.gif",
+  wRotE: "/previews/wRotE.gif",
+  "wRotE~alt": "/previews/wRotE-alt.gif",
+  wRotI: "/previews/wRotI.gif",
+  "wRotI~alt": "/previews/wRotI-alt.gif",
+  wB1: "/previews/wB1.gif",
+  "wB1~alt": "/previews/wB1-alt.gif",
+  wB2: "/previews/wB2.gif",
+  "wB2~alt": "/previews/wB2-alt.gif",
+  wC1: "glutes/low-glute-bridge-on-floor.gif",
+  "wC1~alt": "/previews/wC1-alt.gif",
+  wC2: "/previews/wC2.gif",
+  "wC2~alt": "/previews/wC2-alt.gif",
+  wC3: "quads/squat-to-overhead-reach.gif",
+  "wC3~alt": "quads/split-squats.gif",
+};
+Object.assign(CLIPS, CALOR_CLIPS);
+
 export function cierrePreviewEx(id) {
   const key = "cierre-" + id;
   if (!CLIPS[key]) return null;
@@ -201,6 +249,9 @@ export function previewSrc(ex, v, opt, maquina) {
   /* 14 nov 2026, Navy: b5 es chin-up con banda de goma, no la máquina de asistencia.
      El catálogo no tiene el agarre supino con banda; esta es la de banda en las rodillas.
      https://github.com/JahelCuadrado/ExerciseGymGifsDB/blob/v1.1.0/lats/band-assisted-pull-up.gif */
+  if (ex.id === "b10" && ex.agarre === "neutro" && ex.type !== "band" && !ex.pasos) {
+    return CLIPS_CDN + "lats/assisted-parallel-close-grip-pull-up.gif";
+  }
   if ((ex.id === "b5" || ex.id === "b10") && (ex.type === "band" || ex.pasos)) {
     const libre = v === "alt" || v === "libre" || v === "neg" || v === "iso";
     const file = libre

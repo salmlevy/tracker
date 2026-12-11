@@ -8,9 +8,6 @@ async function abrirPush(page) {
   await page.goto("/");
   await page.locator("[data-tab='pesas']").click();
   await page.getByRole("button", { name: /Push/ }).click();
-  await page.getByRole("radio", { name: /Normal/ }).click();
-  const ask = page.locator("[data-hombro-ask]");
-  if (await ask.count()) await ask.getByRole("radio", { name: "No", exact: true }).click();
   await page.getByRole("button", { name: "Empezar Push" }).click();
   await expect(page.locator(".sess-head")).toBeVisible();
 }

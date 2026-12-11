@@ -86,7 +86,7 @@ const PATRON_DE = {
   a2: "apertura", a7: "apertura",
   a3: "press vertical", a3r: "press vertical",
   a4: "elevacion lateral", a5: "elevacion lateral", a5r: "elevacion lateral", a13r: "elevacion lateral",
-  a8: "extension triceps", a9: "extension triceps",
+  a8: "extension triceps", a9: "extension triceps", a14: "extension triceps",
   b1: "jalon vertical", b1r: "jalon vertical", b5: "jalon vertical", b10: "jalon vertical", b10r: "jalon vertical",
   b2: "remo", b2r: "remo", b3: "remo", b3r: "remo", b4: "remo", b4r: "remo",
   b6: "curl", b7: "curl", b8: "curl",
@@ -96,6 +96,7 @@ const PATRON_DE = {
   c4: "core", c5: "abduccion", c6: "abduccion", c11: "abduccion",
   c8: "gemelos",
   c12: "core", b9: "core", b11: "core", a10: "core", a11: "core", c9: "core",
+  c13: "prensa", c14: "core", c15: "core", c16: "core",
 };
 
 export function patronDe(exId) {
@@ -184,8 +185,17 @@ export function maquinaEnNota(texto) {
 }
 
 /* Línea corta bajo el nombre del ejercicio. El título no se reemplaza. */
+/* Frases dictadas no son el nombre de una máquina. No se reescribe el dato guardado. */
+export function nombreMaquinaVisible(nombre) {
+  const n = String(nombre || "").trim();
+  if (!n) return "";
+  if (/^(y\s+)?s[ií](\.|\s|$)/i.test(n)) return "";
+  if (/con barra/i.test(n) && /^(y\s+)?s[ií]/i.test(n)) return "";
+  return n;
+}
+
 export function lineaMaquina(nombre) {
-  const n = String(nombre || "").trim().replace(/^(en|máquina|maquina)\s*:\s*/i, "").replace(/^en\s+/i, "");
+  const n = nombreMaquinaVisible(String(nombre || "").trim().replace(/^(en|máquina|maquina)\s*:\s*/i, "").replace(/^en\s+/i, ""));
   if (!n) return "";
   const palabras = n.split(/\s+/).filter(Boolean);
   if (palabras.length <= 2) return "en " + n;
@@ -225,7 +235,7 @@ export function registrarMaquina(catalogo, { nombre, patron, gymId, gymNombre, e
 /* confirmada: la escribió al guardar. semilla: el nombre ya está, y el peso sigue saliendo de EW. */
 export function maquinaDeGym(gym, exId) {
   const m = gym && gym.maquinas && gym.maquinas[exId];
-  const nombre = m && String(m.nombre || "").trim();
+  const nombre = nombreMaquinaVisible(m && String(m.nombre || "").trim());
   if (!nombre) return { nombre: "", confirmada: false };
   return { nombre, confirmada: m.semilla !== true };
 }

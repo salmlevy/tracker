@@ -3,6 +3,7 @@
    No reescribe el historial. */
 
 import { LB2KG, claseHistorial, claseSet, claveVariante } from "./gyms.js";
+import { historialReal, serieDudosa, sesionEsEw } from "./planDia.js";
 
 function comoLog(raw) {
   if (Array.isArray(raw)) return { v: "main", sets: raw, note: "" };
@@ -18,10 +19,11 @@ export function setDelGym(set, sesion, gymId, gyms) {
 
 /* Antes del 16 nov la prensa guardaba el peso de un lado. Al leer, el total es el doble.
    El JSON guardado no se toca. La variante de una pierna sigue siendo un lado. */
-export function pesoLeido(exId, v, sesion, w) {
+export function pesoLeido(exId, v, sesion, w, gyms) {
   const n = Number(w) || 0;
   const dia = String((sesion && sesion.date) || "").slice(0, 10);
-  if (exId === "c1" && v !== "alt" && dia && dia < "2026-11-16") return n * 2;
+  /* El doble es solo el gym EW, antes del 16 nov. Navy ya guardaba el total. */
+  if (exId === "c1" && v !== "alt" && dia && dia < "2026-11-16" && sesionEsEw(sesion, gyms)) return n * 2;
   return n;
 }
 
@@ -33,10 +35,11 @@ function paqueteSets(sesion, exId, v, gymId, gyms) {
   const rows = [];
   let nivel = claseHistorial(sesion, gymId, gyms);
   if (nivel === "no") nivel = "estricto";
-  (l.sets || []).forEach((s) => {
+  (l.sets || []).forEach((s, i) => {
     const clase = claseSet(s, sesion, gymId, gyms);
     if (clase === "no") return;
-    rows.push([pesoLeido(exId, l.v, sesion, s.w), Number(s.r) || 0]);
+    if (serieDudosa(sesion, exId, s, i)) return;
+    rows.push([pesoLeido(exId, l.v, sesion, s.w, gyms), Number(s.r) || 0]);
     if (clase === "estricto") nivel = "estricto";
   });
   if (!rows.length) return null;
@@ -55,7 +58,7 @@ export function setsHechos(sesion, exId, v, gymId, gyms) {
 export function lastTwoGym(hist, dayId, ex, v, gymId, gyms) {
   const estricto = [];
   const respaldo = [];
-  const rows = hist || [];
+  const rows = historialReal(hist);
   const id = ex && ex.id;
   for (let i = rows.length - 1; i >= 0; i--) {
     const s = rows[i];
@@ -87,7 +90,7 @@ export function sesionTocaGym(sesion, gymId, gyms) {
 
 /* Variante con la que cerró ese ejercicio la última vez en este gym y este día. */
 export function varianteDeUltima(hist, dayId, exId, gymId, gyms) {
-  const rows = hist || [];
+  const rows = historialReal(hist);
   let respaldo = "";
   for (let i = rows.length - 1; i >= 0; i--) {
     const s = rows[i];

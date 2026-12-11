@@ -53,8 +53,17 @@ assert.equal(otraVez.filter((g) => g.id === TECHNOGYM_ID).length, 1);
 
 const propio = { id: "gym-custom", nombre: "Polo", marca: "Technogym", unidad: "kg", incremento: 2.5, lat: null, lng: null };
 const conPropio = asegurarGyms([gymHabitual(), propio], [nov3]);
-assert.equal(conPropio.some((g) => g.id === TECHNOGYM_ID), false);
-assert.equal(gymDeSesion(nov3, conPropio), "gym-custom");
+assert.equal(conPropio.some((g) => g.id === "gym-custom"), true);
+assert.equal(conPropio.filter((g) => g.id === TECHNOGYM_ID).length, 1);
+assert.equal(conPropio.find((g) => g.id === TECHNOGYM_ID).nombre, "Navy");
+assert.equal(gymDeSesion(nov3, conPropio), TECHNOGYM_ID);
+const limpio = asegurarGyms([], []);
+assert.equal(limpio.some((g) => g.id === HABITUAL_ID && g.nombre === "EW"), true);
+assert.equal(limpio.find((g) => g.id === TECHNOGYM_ID).nombre, "Navy");
+assert.equal(limpio.find((g) => g.id === TECHNOGYM_ID).unidad, "kg");
+const soloEw = asegurarGyms([gymHabitual()], []);
+assert.equal(soloEw.find((g) => g.id === TECHNOGYM_ID).nombre, "Navy");
+assert.equal(soloEw.filter((g) => g.id === TECHNOGYM_ID).length, 1);
 
 assert.equal(usarHistorialPropio([nov3, habitual], "C", "c1", "main", TECHNOGYM_ID, gyms), true);
 assert.equal(usarHistorialPropio([nov3, habitual], "A", "a1", "main", TECHNOGYM_ID, gyms), true);

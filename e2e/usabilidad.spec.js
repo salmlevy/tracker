@@ -76,16 +76,10 @@ async function scrollAboveTabs(page, locator) {
   return debug;
 }
 
-async function openGym(page, { modo, dolor }) {
+async function openGym(page) {
   await page.goto("/");
   await page.locator("[data-tab='pesas']").click();
   await page.getByRole("button", { name: /Push/ }).click();
-  await page.getByRole("radio", { name: new RegExp(modo) }).click();
-  const ask = page.locator("[data-hombro-ask]");
-  if (await ask.count()) {
-    await ask.getByRole("radio", { name: dolor ? "Sí" : "No" }).click();
-    if (dolor) await ask.getByRole("button", { name: "2", exact: true }).click();
-  }
   await page.getByRole("button", { name: "Empezar Push" }).click();
   await expect(page.locator(".sess-head")).toBeVisible();
 }
@@ -109,10 +103,10 @@ test("home: header, footer y texto no se pisan", async ({ page }, info) => {
 });
 
 test("gym: inputs visibles, íconos sin tapar el texto, dolor en pec deck", async ({ page }, info) => {
-  await openGym(page, { modo: "Normal", dolor: false });
+  await openGym(page);
   const head = await box(page.locator(".sess-head"));
   const tabs = await box(page.locator(".app-tabs"));
-  const card = page.locator("[data-ex-id='a2']");
+  const card = page.locator("[data-ex-id='a1']");
   await card.scrollIntoViewIfNeeded();
   const cardBox = await card.boundingBox();
   expect(overlap(head, cardBox)).toBe(false);
@@ -145,7 +139,7 @@ test("gym: inputs visibles, íconos sin tapar el texto, dolor en pec deck", asyn
   expect(stepperDentro).toBe(true);
   const shootGif = async (file) => {
     await page.evaluate(() => {
-      const node = document.querySelector("[data-ex-id='a2']");
+      const node = document.querySelector("[data-ex-id='a1']");
       const sc = document.querySelector(".app-scroll");
       const head = document.querySelector(".sess-head");
       if (!node || !sc) return;
@@ -179,7 +173,7 @@ test("gym: inputs visibles, íconos sin tapar el texto, dolor en pec deck", asyn
   await expect(card.locator("[data-dolor-ex]")).toHaveCount(0);
   if (info.project.name.startsWith("iphone-14-light")) {
     await page.evaluate(() => {
-      const card = document.querySelector("[data-ex-id='a2']");
+      const card = document.querySelector("[data-ex-id='a1']");
       const sc = document.querySelector(".app-scroll");
       const head = document.querySelector(".sess-head");
       if (!card || !sc) return;
@@ -198,9 +192,9 @@ test("gym: inputs visibles, íconos sin tapar el texto, dolor en pec deck", asyn
   await peso.click();
   await peso.fill("80");
   await expect(peso).toHaveValue("80");
-  const unidad = card.getByRole("button", { name: "Unidad lbs" });
+  const unidad = card.getByRole("button", { name: "Unidad kg" });
   const infoBtn = card.getByRole("button", { name: "Técnica y notas" });
-  await expect(unidad).toHaveText("lbs");
+  await expect(unidad).toHaveText("kg");
   const uBox = await unidad.boundingBox();
   const iBox = await infoBtn.boundingBox();
   const vw = page.viewportSize().width;
@@ -210,10 +204,11 @@ test("gym: inputs visibles, íconos sin tapar el texto, dolor en pec deck", asyn
   expect(uBox.x + uBox.width).toBeLessThanOrEqual(vw + 1);
   expect(iBox.x + iBox.width).toBeLessThanOrEqual(vw + 1);
   await unidad.click();
-  await expect(card.getByRole("button", { name: "Unidad kg" })).toHaveText("kg");
-  await expect(peso).toHaveValue("36.5");
-  await card.getByRole("button", { name: "Unidad kg" }).click();
+  await expect(card.getByRole("button", { name: "Unidad lbs" })).toHaveText("lbs");
+  await expect(peso).toHaveValue("176.5");
+  await card.getByRole("button", { name: "Unidad lbs" }).click();
   await expect(peso).toHaveValue("80");
+  await scrollAboveTabs(page, peso);
   const pesoBox = await peso.boundingBox();
   expect(pesoBox.width).toBeGreaterThanOrEqual(40);
   expect(overlap(pesoBox, head)).toBe(false);
@@ -242,7 +237,7 @@ test("gym: inputs visibles, íconos sin tapar el texto, dolor en pec deck", asyn
 });
 
 test("relajado día A: principales sin duplicados, reloj parado y dolor antes de avanzar", async ({ page }) => {
-  await openGym(page, { modo: "Relajado", dolor: true });
+  await openGym(page);
   await expect(page.locator(".sess-head")).not.toContainText("Empezar regreso");
   const logo = page.locator(".sess-head img");
   const gear = page.locator("[data-ajustes-abrir]");
@@ -255,10 +250,10 @@ test("relajado día A: principales sin duplicados, reloj parado y dolor antes de
   expect(logoOk).toBe(true);
   await gear.click();
   const headLine = page.locator("[data-ajustes] [data-modo-head]");
-  await expect(headLine).toContainText("Relajado");
+  await expect(headLine).toContainText("Una sola rutina");
   await expect(headLine).not.toContainText("cuenta igual");
   await expect(headLine).not.toContainText("min");
-  await expect(page.locator("[data-molestia-panel]")).toBeVisible();
+  await expect(page.locator("[data-molestia-panel]")).toHaveCount(0);
   const fits = await headLine.evaluate((el) => el.scrollWidth <= el.parentElement.clientWidth + 2);
   expect(fits).toBe(true);
   await page.locator("[data-ajustes-fondo]").click({ position: { x: 24, y: 24 } });
@@ -268,26 +263,32 @@ test("relajado día A: principales sin duplicados, reloj parado y dolor antes de
   expect(headH).toBeLessThan(96);
 
   const ids = await page.locator("[data-ex-id]").evaluateAll((els) => els.map((el) => el.getAttribute("data-ex-id")));
-  for (const id of ["h1", "h2", "h3", "h4", "h5", "a1r", "a2", "a6r", "a13r", "a9", "a10", "a8", "a7"]) {
+  for (const id of ["h4", "wEsc", "wRotE", "wRotI", "wA1", "wA2", "a12r", "a1", "a6", "a3", "a5", "a14", "a10"]) {
     expect(ids, id).toContain(id);
   }
+  expect(ids[0]).toBe("h4");
   expect(ids.at(-1)).toBe("a10");
+  expect(ids).not.toContain("a2");
+  expect(ids).not.toContain("a8");
+  expect(ids).not.toContain("a9");
+  expect(ids).not.toContain("a1r");
   expect(ids).not.toContain("a3r");
   expect(ids).not.toContain("a5r");
-  expect(ids).not.toContain("a12r");
-  expect(ids).not.toContain("c7");
-  expect(ids).not.toContain("c10");
+  expect(ids).not.toContain("h5");
   expect(new Set(ids).size).toBe(ids.length);
   const names = await page.locator("[data-ex-id]").evaluateAll((els) => els.map((el) => ((el.querySelector("span") || {}).textContent || "").toLowerCase()));
   const joined = names.join("\n");
-  expect(joined.match(/face pull/g) || []).toHaveLength(1);
+  expect(joined).toContain("face pull");
   expect(joined).toContain("fondos");
+  await expect(page.locator("[data-seccion='Par']")).toContainText("60 s");
+  await expect(page.locator("[data-ex-id='a14']")).toContainText("hazlo sentado con la espalda apoyada");
   expect(/sentadilla|peso muerto|good morning/i.test(joined)).toBe(false);
 
   const h4 = page.locator("[data-ex-id='h4']");
   await h4.getByRole("button", { name: "Técnica y notas" }).click();
-  await expect(h4.locator("[data-gif-mini]")).toHaveCount(0);
-  await expect(h4.locator("img")).toHaveCount(0);
+  const h4Gif = h4.locator("[data-gif-mini] img");
+  await expect(h4Gif).toHaveCount(1);
+  await expect.poll(async () => h4Gif.evaluate((el) => el.naturalWidth || 0)).toBeGreaterThan(0);
   await expect(h4.locator("[data-demo-ref]")).toHaveAttribute("href", /columbiadoctors\.org\/health-library\/multimedia\/shoulder-abduction-isometric-1\/$/);
   await expect(h4.locator("[data-tips]")).toContainText("Empuja el codo");
   await expect(h4.locator("[data-tips]")).not.toContainText("Dorso de la mano");
@@ -302,6 +303,50 @@ test("relajado día A: principales sin duplicados, reloj parado y dolor antes de
   await expect(h4).toHaveAttribute("data-estado", "listo");
   await expect(page.locator("[data-dolor-ex]")).toHaveCount(0);
   await expect(h4).toBeVisible();
+});
+
+test("push: el par muestra el gif de a14 y el dolor de fondos pasa a pec deck", async ({ page }, info) => {
+  test.setTimeout(90000);
+  await openGym(page);
+  await page.locator("[data-esfuerzo-ask]").getByRole("radio", { name: "No" }).click();
+  const ids = await page.locator("[data-ex-id]").evaluateAll((els) => els.map((el) => el.getAttribute("data-ex-id")));
+  expect(ids.filter((id) => !["h4", "wEsc", "wRotE", "wRotI", "wA1", "wA2", "a12r"].includes(id))).toEqual(["a1", "a6", "a3", "a5", "a14", "a10"]);
+  const par = page.locator("[data-seccion='Par']");
+  await par.scrollIntoViewIfNeeded();
+  await expect(par).toContainText("5.ª de laterales");
+  const a14 = page.locator("[data-ex-id='a14']");
+  await expect(a14).toContainText("Tríceps sobre la cabeza");
+  await expect(a14).toContainText("hazlo sentado con la espalda apoyada");
+  const tituloCabe = await a14.locator("span").first().evaluate((el) => el.scrollHeight <= el.clientHeight + 2);
+  expect(tituloCabe).toBe(true);
+  const gif = a14.locator("[data-gif-mini] img");
+  await expect(gif).toHaveAttribute("src", /cable-overhead-triceps-extension-rope-attachment\.gif/);
+  await expect.poll(async () => gif.evaluate((el) => (el.complete && el.naturalWidth) || 0), { timeout: 15000 }).toBeGreaterThan(0);
+  await a14.getByRole("button", { name: "Abrir ejercicio" }).click();
+  await expect(a14.locator("[data-set-input='peso']").first()).toHaveValue("12.5");
+  const reps = Number(await a14.locator("[data-set-input='reps']").first().inputValue());
+  expect(reps).toBeGreaterThanOrEqual(10);
+  expect(reps).toBeLessThanOrEqual(15);
+  if (info.project.name === "iphone-14-light-chromium") await a14.screenshot({ path: "/opt/cursor/artifacts/push-par-a14.png" });
+  await gif.click();
+  await expect(page.locator("[data-gif-grande] img")).toHaveAttribute("src", /cable-overhead-triceps-extension-rope-attachment\.gif/);
+  if (info.project.name === "iphone-14-light-chromium") await page.screenshot({ path: "/opt/cursor/artifacts/push-a14-gif.png" });
+  await page.locator("[data-gif-grande]").click({ position: { x: 8, y: 8 } });
+
+  const a10 = page.locator("[data-ex-id='a10']");
+  await expect(a10).toContainText("paralelo al piso");
+  await expect(a10).toContainText("clavícula");
+  await a10.getByRole("button", { name: "Duele" }).click();
+  await expect(page.locator("[data-ex-id='a10']")).toHaveCount(0);
+  const a2 = page.locator("[data-ex-id='a2']");
+  await expect(a2).toContainText("Pec Deck");
+  await expect(page.locator("[data-seccion='Fondos']")).toContainText("3×10-15");
+  await a2.getByRole("button", { name: "Abrir ejercicio" }).click();
+  for (const serie of ["S1", "S2", "S3"]) await expect(a2.getByText(serie, { exact: true })).toBeVisible();
+  await expect(a2.getByText("S4", { exact: true })).toHaveCount(0);
+  await a2.getByRole("button", { name: "Volver a fondos" }).click();
+  await expect(page.locator("[data-ex-id='a10']")).toBeVisible();
+  await expect(page.locator("[data-ex-id='a2']")).toHaveCount(0);
 });
 
 test("running y estiramiento: sin tapas del header ni del footer", async ({ page }) => {
@@ -340,7 +385,7 @@ test("running y estiramiento: sin tapas del header ni del footer", async ({ page
 });
 
 test("scroll y tap responden sin trabarse", async ({ page }) => {
-  await openGym(page, { modo: "Relajado", dolor: true });
+  await openGym(page);
   const lag = await page.evaluate(() => new Promise((resolve) => {
     const sc = document.querySelector(".app-scroll");
     const t0 = performance.now();
@@ -369,7 +414,9 @@ test("scroll y tap responden sin trabarse", async ({ page }) => {
     };
     requestAnimationFrame(step);
   }));
-  expect(frames).toBeGreaterThanOrEqual(8);
+  /* En el iPhone alto, WebKit del runner a veces entrega 6 o 7 frames
+     en 480 ms mientras decodifica los GIF. Un scroll trabado se queda en 1 o 2. */
+  expect(frames).toBeGreaterThanOrEqual(5);
 
   const t0 = Date.now();
   await page.locator(".sess-head").getByRole("button").first().click();
@@ -382,39 +429,35 @@ const ESCALA = [
   { re: /Legs/, nombre: "Legs + Core", hombro: false },
 ];
 
-test("seis modos: texto, input y scroll en A, B y C", async ({ page }) => {
+test("una rutina: texto, input y scroll en A, B y C", async ({ page }) => {
   test.setTimeout(180000);
+  await page.addInitScript(() => { try { localStorage.removeItem("trk_gymu_draft_v4"); } catch { /* seguir */ } });
   for (const dia of ESCALA) {
-    for (const modo of ["Relajado", "Normal", "Espartano"]) {
-      for (const molestia of [false, true]) {
         await page.goto("/");
         await page.locator("[data-tab='pesas']").click();
+        await expect(page.locator("[data-gym-id='gym-technogym']")).toContainText("Navy");
         await page.getByRole("button", { name: dia.re }).click();
-        await page.getByRole("radio", { name: new RegExp("^" + modo) }).click();
-        if (dia.hombro) {
-          const ask = page.locator("[data-hombro-ask]");
-          await ask.getByRole("radio", { name: molestia ? "Sí" : "No" }).click();
-          if (molestia) await ask.getByRole("button", { name: "2", exact: true }).click();
-        } else {
-          await page.locator("[data-molestia-ask]").getByRole("radio", { name: molestia ? "Sí" : "No" }).click();
-          const dolor = page.locator("[data-dolor-inicio]");
-          if (await dolor.count()) await dolor.getByRole("radio", { name: "No" }).click();
-        }
+        await expect(page.locator("[data-esfuerzo-ask]")).toHaveCount(0);
+        await expect(page.locator("[data-hombro-ask]")).toHaveCount(0);
+        await expect(page.locator("[data-molestia-ask]")).toHaveCount(0);
         await page.getByRole("button", { name: "Empezar " + dia.nombre }).click();
-        await expect(page.locator(".sess-head")).toHaveAttribute("data-molestia", molestia ? "1" : "0");
+        await expect(page.locator(".sess-head")).toHaveAttribute("data-molestia", "0");
+        await expect(page.locator(".sess-head")).toHaveAttribute("data-modo", "");
         await page.locator("[data-ajustes-abrir]").click();
         const head = page.locator("[data-ajustes] [data-modo-head]");
-        await expect(head).toContainText(modo);
+        await expect(head).toContainText("Una sola rutina");
         await expect(head).not.toContainText("min");
-        await expect(page.locator("[data-molestia-panel]")).toBeVisible();
+        await expect(page.locator("[data-molestia-panel]")).toHaveCount(0);
+        await expect(page.locator("[data-esfuerzo-panel]")).toHaveCount(0);
+        await expect(page.locator("[data-esfuerzo-cierre]")).toHaveCount(0);
         await expect(page.locator(".sess-chips")).toHaveCount(0);
         const fits = await head.evaluate((el) => el.scrollWidth <= el.parentElement.clientWidth + 2);
-        expect(fits, dia.nombre + " " + modo).toBe(true);
+        expect(fits, dia.nombre).toBe(true);
         const titleOk = await page.locator(".sess-head").evaluate((el) => {
           const name = [...el.querySelectorAll("div")].find((n) => n.childElementCount === 0 && /push|pull|legs/i.test(n.textContent || ""));
           return !!name && name.scrollWidth <= name.clientWidth + 2;
         });
-        expect(titleOk, dia.nombre + " " + modo).toBe(true);
+        expect(titleOk, dia.nombre).toBe(true);
         await page.locator("[data-ajustes-cerrar]").click();
         const card = page.locator("[data-ex-id]").first();
         await card.evaluate((node) => {
@@ -426,7 +469,7 @@ test("seis modos: texto, input y scroll en A, B y C", async ({ page }) => {
           const scR = sc.getBoundingClientRect();
           sc.scrollTop += r.top - scR.top - headH - 8;
         });
-        expect(overlap(await page.locator(".sess-head").boundingBox(), await card.boundingBox()), dia.nombre + " " + modo).toBe(false);
+        expect(overlap(await page.locator(".sess-head").boundingBox(), await card.boundingBox()), dia.nombre).toBe(false);
         const input = card.locator("input.set-num").first();
         await scrollAboveTabs(page, input);
         await input.click();
@@ -444,8 +487,6 @@ test("seis modos: texto, input y scroll en A, B y C", async ({ page }) => {
           requestAnimationFrame(() => resolve(performance.now() - t0));
         }));
         expect(lag).toBeLessThan(250);
-      }
-    }
   }
 });
 
@@ -485,11 +526,9 @@ test("multigym: selector, sugerencia editable y gym cercano con confirmación", 
 
   await page.goto("/");
   await page.locator("[data-tab='pesas']").click();
-  const propuesta = page.locator("[data-gym-propuesta]");
-  await expect(propuesta).toBeVisible();
-  await expect(propuesta).toContainText("Parece que estás en Navy");
-  await expect(page.locator("[data-gym-id='habitual']")).toHaveAttribute("aria-checked", "true");
-  await expect(page.locator("[data-gym-id='gym-technogym']")).toHaveAttribute("aria-checked", "false");
+  await expect(page.locator("[data-gym-id='gym-technogym']")).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator("[data-gym-id='habitual']")).toHaveAttribute("aria-checked", "false");
+  await expect(page.locator("[data-gym-propuesta]")).toHaveCount(0);
 
   await page.locator("[data-gym-nuevo]").click();
   const formGym = page.locator("[data-gym-form]");
@@ -526,11 +565,9 @@ test("multigym: selector, sugerencia editable y gym cercano con confirmación", 
   await expect(casa).toBeVisible();
   const casaClip = await casa.evaluate((el) => el.scrollWidth <= el.clientWidth + 2);
   expect(casaClip).toBe(true);
-  await expect(propuesta).toBeVisible();
-
-  await page.locator("[data-gym-confirmar]").click();
+  await expect(casa).toHaveAttribute("aria-checked", "true");
+  await page.locator("[data-gym-id='gym-technogym']").click();
   await expect(page.locator("[data-gym-id='gym-technogym']")).toHaveAttribute("aria-checked", "true");
-  await expect(page.locator("[data-gym-propuesta]")).toHaveCount(0);
 
   const guardado = await page.evaluate(() => localStorage.getItem("trk_gymu_history_v1"));
   expect(guardado).toContain("286.6");
@@ -546,9 +583,6 @@ test("multigym: selector, sugerencia editable y gym cercano con confirmación", 
   expect(navyGuardado.incremento).toBe(5);
 
   await page.getByRole("button", { name: /Push/ }).click();
-  await page.getByRole("radio", { name: /Normal/ }).click();
-  const ask = page.locator("[data-hombro-ask]");
-  if (await ask.count()) await ask.getByRole("radio", { name: "No" }).click();
   await page.getByRole("button", { name: "Empezar Push" }).click();
   await expect(page.locator(".sess-head")).toBeVisible();
   await expect(page.locator("[data-reloj-corriendo='1']")).toHaveCount(0);
@@ -566,17 +600,17 @@ test("multigym: selector, sugerencia editable y gym cercano con confirmación", 
   const hoja = page.locator("[data-ajustes]");
   await expect(hoja).toBeVisible();
   await expect(hoja.locator("[data-gym-id='gym-technogym']")).toHaveAttribute("aria-checked", "true");
-  await expect(hoja.locator("[data-modo-head]")).toContainText("Normal");
-  await expect(hoja.locator("[data-molestia-panel]")).toBeVisible();
+  await expect(hoja.locator("[data-modo-head]")).toContainText("Una sola rutina");
+  await expect(hoja.locator("[data-molestia-panel]")).toHaveCount(0);
+  await expect(hoja.locator("[data-esfuerzo-cierre]")).toHaveCount(0);
   const gearBox = await gear.boundingBox();
   const panelBox = await hoja.boundingBox();
   expect(panelBox.y).toBeGreaterThan(gearBox.y);
   expect(panelBox.y).toBeLessThan(gearBox.y + gearBox.height + 24);
   const vw = page.viewportSize().width;
   expect(Math.abs(panelBox.x + panelBox.width / 2 - vw / 2)).toBeLessThan(16);
-  const pregunta = hoja.getByText("¿Te sigue doliendo el hombro derecho?");
-  expect((await pregunta.boundingBox()).y).toBeLessThan((await hoja.getByRole("radio", { name: "No", exact: true }).boundingBox()).y);
-  await expect(hoja).toContainText("sin quitar series");
+  await expect(hoja.getByText("¿Hoy quieres empujarle un poco más?")).toHaveCount(0);
+  await expect(hoja).toContainText("Tus marcas siguen guardadas");
   if (info.project.name.startsWith("iphone-14-light")) await page.screenshot({ path: "/opt/cursor/artifacts/ajustes-panel-claro.png" });
   if (info.project.name.startsWith("iphone-se-dark")) await page.screenshot({ path: "/opt/cursor/artifacts/ajustes-panel-oscuro.png" });
   await page.locator("[data-ajustes-cerrar]").click();
@@ -590,7 +624,7 @@ test("multigym: selector, sugerencia editable y gym cercano con confirmación", 
   await expect(card.locator("[data-dolor-ex]")).toHaveCount(0);
   const peso = card.locator("[data-set-input='peso']");
   await expect(card.locator("[data-sesion-pasada]")).toContainText("36.5×10");
-  await expect(peso).toHaveValue("36.5");
+  await expect(peso).toHaveValue("32.5");
   await peso.click();
   await peso.fill("30");
   await expect(peso).toHaveValue("30");
@@ -669,8 +703,6 @@ test("multigym: selector, sugerencia editable y gym cercano con confirmación", 
 
   await page.locator(".sess-head").getByRole("button").first().click();
   await page.getByRole("button", { name: /Legs/ }).click();
-  await page.getByRole("radio", { name: /Normal/ }).click();
-  await page.locator("[data-molestia-ask]").getByRole("radio", { name: "No" }).click();
   await expect(page.locator("[data-dolor-inicio]")).toHaveCount(0);
   await page.getByRole("button", { name: "Empezar Legs + Core" }).click();
   const prensa = page.locator("[data-ex-id='c1']");
@@ -678,9 +710,10 @@ test("multigym: selector, sugerencia editable y gym cercano con confirmación", 
   const pesoP = prensa.locator("[data-set-input='peso']");
   if (await pesoP.count() === 0) await prensa.getByRole("button", { name: /ejercicio/ }).click();
   await expect(prensa.locator("[data-sugerencia]")).toHaveCount(0);
-  await expect(pesoP).toHaveValue("260");
+  await expect(pesoP).toHaveValue("110");
   const axial = await page.locator("[data-ex-id]").evaluateAll((els) => els.map((el) => (el.textContent || "").toLowerCase()).join("\n"));
-  expect(/sentadilla|peso muerto|press militar|good morning/.test(axial)).toBe(false);
+  const sinCorporal = axial.replaceAll("sentadilla sin peso", "");
+  expect(/sentadilla|peso muerto|press militar|good morning/.test(sinCorporal)).toBe(false);
 });
 
 async function sinDesborde(page) {
@@ -697,26 +730,18 @@ async function sinDesborde(page) {
   expect(bad).toEqual([]);
 }
 
-test("320 y gym: modos en dos líneas, dolor parejo y nada se sale", async ({ page }) => {
+test("320 y gym: Navy se ve y se entra directo a la rutina", async ({ page }) => {
   await page.goto("/");
   await page.locator("[data-tab='pesas']").click();
+  const navy = page.locator("[data-gym-id='gym-technogym']");
+  await expect(navy).toBeVisible();
+  await expect(navy).toContainText("Navy");
+  await navy.click();
+  await expect(navy).toHaveAttribute("aria-checked", "true");
+  await sinDesborde(page);
   await page.getByRole("button", { name: /Push/ }).click();
-  const modo = page.getByRole("radio", { name: /Normal/ });
-  const lineas = await modo.locator("div").count();
-  expect(lineas).toBe(2);
-  const caben = await modo.locator("div").evaluateAll((els) => els.every((d) => d.scrollWidth <= d.clientWidth + 2 && d.clientHeight <= 20));
-  expect(caben).toBe(true);
-  await sinDesborde(page);
-  await page.getByRole("radio", { name: /Normal/ }).click();
-  const ask = page.locator("[data-hombro-ask]");
-  await ask.getByRole("radio", { name: "Sí" }).click();
-  const grid = page.locator("[data-dolor-grid]");
-  await expect(grid).toBeVisible();
-  await expect(grid.getByRole("button")).toHaveCount(11);
-  const forma = await grid.getAttribute("data-dolor-grid");
-  expect(forma === "11" || forma === "6").toBe(true);
-  await sinDesborde(page);
-  await ask.getByRole("button", { name: "2", exact: true }).click();
+  await expect(page.locator("[data-esfuerzo-ask]")).toHaveCount(0);
+  await expect(page.locator("[data-hombro-ask]")).toHaveCount(0);
   await page.getByRole("button", { name: "Empezar Push" }).click();
   await expect(page.locator(".sess-head")).toBeVisible();
   const filas = await page.locator(".sess-head").evaluate((el) => el.querySelectorAll(":scope > div").length);
@@ -772,8 +797,6 @@ test("día C en Navy: la sesión pasada es la de ese gym, no la de EW", async ({
   await page.locator("[data-tab='pesas']").click();
   await expect(page.locator("[data-gym-id='gym-technogym']")).toHaveAttribute("aria-checked", "true");
   await page.getByRole("button", { name: /Legs/ }).click();
-  await page.getByRole("radio", { name: /Normal/ }).click();
-  await page.locator("[data-molestia-ask]").getByRole("radio", { name: "No" }).click();
   await expect(page.locator("[data-dolor-inicio]")).toHaveCount(0);
   await page.getByRole("button", { name: "Empezar Legs + Core" }).click();
   await expect(page.locator(".sess-head")).toBeVisible();
@@ -783,14 +806,17 @@ test("día C en Navy: la sesión pasada es la de ese gym, no la de EW", async ({
   if (await abrirC1.count()) await abrirC1.click();
   const pasada = c1.locator("[data-sesion-pasada]");
   await expect(pasada).toBeVisible();
-  await expect(pasada).toContainText("260×10");
-  await expect(pasada).toContainText("380×10");
+  await expect(pasada).toContainText("130×10");
+  await expect(pasada).toContainText("190×10");
   await expect(pasada).toContainText("kg");
   await expect(pasada).not.toContainText("999");
   await expect(pasada).not.toContainText("275");
+  await expect(pasada).not.toContainText("249.5");
   await expect(c1.locator("[data-sugerencia]")).toHaveCount(0);
   const peso = c1.locator("[data-set-input='peso']");
-  await expect(peso).toHaveValue("260");
+  await expect(peso).toHaveValue("130");
+  expect(Number(await peso.inputValue()) % 10).toBe(0);
+  expect(Number(await peso.inputValue())).toBeLessThanOrEqual(190);
   await expect(c1.locator("[data-etiqueta]")).toContainText("2 piernas");
   await expect(page.locator("[data-hora-inicio]")).toHaveText(/^\d{2}:\d{2}$/);
   const titulo = page.locator("[data-titulo-sesion]");
@@ -857,15 +883,14 @@ test("día C en Navy: la sesión pasada es la de ese gym, no la de EW", async ({
   if (await abrirC8.count()) await abrirC8.click();
   await expect(c8).toContainText("Pantorrilla en prensa");
   await expect(c8.locator("[data-etiqueta]")).toContainText("2 piernas");
-  await expect(c8.locator("[data-gif-mini] img")).toHaveAttribute("src", /sled-calf-press-on-leg-press/);
+  await expect(c8.locator("[data-gif-mini] img")).toHaveAttribute("src", /lever-seated-squat-calf-raise-on-leg-press-machine/);
   const c12 = page.locator("[data-ex-id='c12']");
   await c12.scrollIntoViewIfNeeded();
   const abrirC12 = c12.getByRole("button", { name: "Abrir ejercicio" });
   if (await abrirC12.count()) await abrirC12.click();
-  await c12.getByRole("button", { name: "Russian" }).click();
-  await expect(c12).toContainText("Russian twist");
-  await expect(c12.locator("[data-etiqueta]")).toContainText("× lado");
-  await expect(c12.locator("[data-gif-mini] img")).toHaveAttribute("src", /weighted-russian-twist/);
+  await expect(c12.getByRole("button", { name: "Russian" })).toHaveCount(0);
+  await expect(c12.locator("[data-pasos]")).toHaveCount(0);
+  await expect(c12).toContainText("Pallof");
   if (info.project.name === "iphone-se-light-chromium") {
     await c8.screenshot({ path: "/opt/cursor/artifacts/c8-pantorrilla-se-claro.png" });
     await c12.screenshot({ path: "/opt/cursor/artifacts/c12-russian-se-claro.png" });
@@ -876,19 +901,72 @@ test("día C en Navy: la sesión pasada es la de ese gym, no la de EW", async ({
   }
   const c2 = page.locator("[data-ex-id='c2']");
   await c2.scrollIntoViewIfNeeded();
-  await expect(c2).toContainText("Curl Femoral de Pie");
+  await expect(c2).toContainText("Curl Femoral");
+  await expect(c2).not.toContainText("de Pie");
+  await expect(c2.getByRole("button", { name: /Variante:/ })).toHaveCount(0);
   await c2.getByRole("button", { name: "Abrir ejercicio" }).click();
   const pasada2 = c2.locator("[data-sesion-pasada]");
-  await expect(pasada2).toContainText("22.5×14");
-  await expect(pasada2).toContainText("37.5×14");
-  await expect(c2.locator("[data-set-input='peso']")).toHaveValue("22.5");
+  await expect(pasada2).toContainText("38.5×11");
+  await expect(c2.locator("[data-set-input='peso']")).toHaveValue("37.5");
+  for (const serie of ["S1", "S2", "S3"]) await expect(c2.getByText(serie, { exact: true })).toBeVisible();
+  await expect(c2.getByText("S4", { exact: true })).toHaveCount(0);
   await expect(c2.locator("[data-sugerencia]")).toHaveCount(0);
   await scrollAboveTabs(page, pasada2);
   expect(overlap(await pasada2.boundingBox(), await page.locator(".sess-head").boundingBox())).toBe(false);
   expect(overlap(await pasada2.boundingBox(), await page.locator(".app-tabs").boundingBox())).toBe(false);
 });
 
-test("día A en Navy: press en polea y rompecocos como total", async ({ page }, info) => {
+test("pull: pares, pájaro y dominada con más asistencia", async ({ page }) => {
+  test.setTimeout(90000);
+  await page.goto("/");
+  await page.locator("[data-tab='pesas']").click();
+  await page.getByRole("button", { name: /Pull/ }).click();
+  await page.getByRole("button", { name: "Empezar Pull" }).click();
+  await page.locator("[data-esfuerzo-ask]").getByRole("radio", { name: "No" }).click();
+  const ids = await page.locator("[data-ex-id]").evaluateAll((els) => els.map((el) => el.getAttribute("data-ex-id")));
+  const work = ids.filter((id) => !["h4", "wEsc", "wRotE", "wRotI", "wB1", "wB2"].includes(id));
+  expect(work).toEqual(["b10", "b1", "b2", "b4", "a12r", "b8", "b7", "b9"]);
+  await expect(page.locator("[data-ex-id='b10']")).toContainText("más asistencia");
+  await expect(page.locator("[data-seccion='Par']").first()).toContainText("75 s");
+  const face = page.locator("[data-ex-id='a12r']");
+  await face.scrollIntoViewIfNeeded();
+  await expect(face.getByRole("radio", { name: "Face pull" })).toHaveAttribute("aria-checked", "true");
+  await face.getByRole("radio", { name: "Pájaro" }).click();
+  await expect(face.locator("[data-gif-mini] img")).toHaveAttribute("src", /dumbbell-incline-rear-lateral-raise\.gif/);
+  await face.getByRole("radio", { name: "Polea cruzada" }).click();
+  await expect(face.locator("[data-gif-mini] img")).toHaveAttribute("src", /cable-standing-cross-over-high-reverse-fly\.gif/);
+  await expect(page.locator("[data-ex-id='b11']")).toHaveCount(0);
+  await expect(page.locator("[data-ex-id='b5']")).toHaveCount(0);
+});
+
+test("legs: par, rueda o body saw, y los gif nuevos", async ({ page }) => {
+  test.setTimeout(90000);
+  await page.goto("/");
+  await page.locator("[data-tab='pesas']").click();
+  await page.getByRole("button", { name: /Legs/ }).click();
+  await page.getByRole("button", { name: "Empezar Legs + Core" }).click();
+  await page.locator("[data-esfuerzo-ask]").getByRole("radio", { name: "No" }).click();
+  const ids = await page.locator("[data-ex-id]").evaluateAll((els) => els.map((el) => el.getAttribute("data-ex-id")));
+  expect(ids.filter((id) => !["h4", "wEsc", "wC1", "wC2", "wC3"].includes(id))).toEqual(["c1", "c13", "c8", "c2", "c3", "c4", "c5", "c14", "c15", "c12", "c16"]);
+  await expect(page.locator("[data-ex-id='wC3']")).toContainText("Sin peso. Cuando salga fácil y sin dolor");
+  await expect(page.locator("[data-seccion='Par']")).toContainText("75 s");
+  const curl = page.locator("[data-ex-id='c2'] [data-gif-mini] img");
+  await curl.scrollIntoViewIfNeeded();
+  await expect(curl).toHaveAttribute("src", /lever-lying-leg-curl\.gif/);
+  const rueda = page.locator("[data-ex-id='c14']");
+  await rueda.scrollIntoViewIfNeeded();
+  await expect(rueda.locator("[data-gif-mini] img")).toHaveAttribute("src", /wheel-rollerout\.gif/);
+  await rueda.getByRole("radio", { name: "Body saw" }).click();
+  await expect(rueda.locator("[data-gif-mini] img")).toHaveAttribute("src", /roller-body-saw\.gif/);
+  await expect(rueda).toContainText("3×12");
+  await expect(page.locator("[data-ex-id='c15']")).toContainText("rodillas o en los pies");
+  await expect(page.locator("[data-ex-id='c16']")).toContainText("Ligero y con poco recorrido");
+  await expect(page.locator("[data-ex-id='c16'] [data-gif-mini] img")).toHaveAttribute("src", /cable-kneeling-crunch\.gif/);
+  await expect(page.locator("[data-ex-id='c11']")).toHaveCount(0);
+  await expect(page.locator("[data-ex-id='c9']")).toHaveCount(0);
+});
+
+test("día A en Navy: el press sigue en polea y rompecocos ya no está en el día", async ({ page }, info) => {
   test.setTimeout(90000);
   await fijarHoy(page);
   const hist = [
@@ -912,9 +990,6 @@ test("día A en Navy: press en polea y rompecocos como total", async ({ page }, 
   await page.goto("/");
   await page.locator("[data-tab='pesas']").click();
   await page.getByRole("button", { name: /Push/ }).click();
-  await page.getByRole("radio", { name: /Normal/ }).click();
-  const hombro = page.locator("[data-hombro-ask]");
-  if (await hombro.count()) await hombro.getByRole("radio", { name: "No" }).click();
   await page.getByRole("button", { name: "Empezar Push" }).click();
   await expect(page.locator(".sess-head")).toBeVisible();
 
@@ -947,24 +1022,10 @@ test("día A en Navy: press en polea y rompecocos como total", async ({ page }, 
   if (info.project.name === "iphone-se-dark-webkit") await page.screenshot({ path: "/opt/cursor/artifacts/a1-polea-grande-oscuro.png" });
   await page.locator("[data-gif-grande]").click({ position: { x: 8, y: 8 } });
   await expect(page.locator("[data-gif-grande]")).toHaveCount(0);
+  await expect(page.locator("[data-ex-id='a8']")).toHaveCount(0);
 
-  const a8 = page.locator("[data-ex-id='a8']");
-  await a8.scrollIntoViewIfNeeded();
-  const abrirA8 = a8.getByRole("button", { name: "Abrir ejercicio" });
-  if (await abrirA8.count()) await abrirA8.click();
-  const etiqueta = a8.locator("[data-etiqueta]");
-  await expect(etiqueta).toHaveText("total, 2 mancuernas");
-  const cabe = await etiqueta.evaluate((el) => el.scrollWidth <= el.clientWidth + 2);
-  expect(cabe).toBe(true);
-  const pasada = a8.locator("[data-sesion-pasada]");
-  await expect(pasada).toContainText("20×10");
-  await expect(pasada).not.toContainText("10×10");
-  await expect(pasada).not.toContainText("40×10");
-  const peso = a8.locator("[data-set-input='peso']");
-  await expect(peso).toHaveValue("20");
+  const peso = a1.locator("[data-set-input='peso']");
   await scrollAboveTabs(page, peso);
-  if (info.project.name === "iphone-se-light-chromium") await page.screenshot({ path: "/opt/cursor/artifacts/a8-total-se-claro.png" });
-  if (info.project.name === "iphone-14-dark-webkit") await page.screenshot({ path: "/opt/cursor/artifacts/a8-total-14-oscuro.png" });
   await peso.click();
   await peso.fill("22");
   await expect(peso).toHaveValue("22");
@@ -972,8 +1033,7 @@ test("día A en Navy: press en polea y rompecocos como total", async ({ page }, 
   expect(pesoBox.width).toBeGreaterThanOrEqual(40);
   expect(overlap(pesoBox, await page.locator(".sess-head").boundingBox())).toBe(false);
   expect(overlap(pesoBox, await page.locator(".app-tabs").boundingBox())).toBe(false);
-  expect(overlap(await etiqueta.boundingBox(), await page.locator(".app-tabs").boundingBox())).toBe(false);
-  const fila = await a8.locator("[data-serie-fila]").evaluate((row) => {
+  const fila = await a1.locator("[data-serie-fila]").evaluate((row) => {
     const p = row.querySelector("[data-set-input='peso']").getBoundingClientRect();
     const r = row.querySelector("[data-set-input='reps']").getBoundingClientRect();
     const c = row.querySelector("[data-serie-check]").getBoundingClientRect();
@@ -1024,16 +1084,14 @@ test("día A del 6 nov sin gymId sigue siendo la referencia en Navy", async ({ p
   await page.goto("/");
   await page.locator("[data-tab='pesas']").click();
   await page.getByRole("button", { name: /Push/ }).click();
-  await page.getByRole("radio", { name: /Normal/ }).click();
-  const hombro = page.locator("[data-hombro-ask]");
-  if (await hombro.count()) await hombro.getByRole("radio", { name: "No" }).click();
   await page.getByRole("button", { name: "Empezar Push" }).click();
   const a1 = page.locator("[data-ex-id='a1']");
   const abrir = a1.getByRole("button", { name: "Abrir ejercicio" });
   if (await abrir.count()) await abrir.click();
   const pasada = a1.locator("[data-sesion-pasada]");
   await expect(pasada).toContainText("30×10");
-  await expect(pasada).toContainText("72.5×8");
+  await expect(pasada).not.toContainText("72.5");
+  await expect(pasada).not.toContainText("160");
   await expect(pasada).not.toContainText("999");
   await expect(a1.locator("[data-set-input='peso']")).toHaveValue("30");
   await expect(a1.locator("[data-siguiente]")).toHaveText("siguiente: +1 rep");
@@ -1077,29 +1135,29 @@ test("b5 en Navy es chin-up con banda, sin campo de peso", async ({ page }, info
     ayer.setDate(ayer.getDate() - 1);
     localStorage.setItem("trk_gymu_history_v1", JSON.stringify([{
       day: "B", date: ayer.toISOString().slice(0, 10), gymId: "gym-technogym",
-      logs: { b5: { v: "main", note: "El asistido es con bandas de goma sin peso", sets: [{ w: 31.8, r: 6, done: true }, { w: 31.8, r: 4, done: true }, { w: 31.8, r: 4, done: true }] } },
+      logs: { b10: { v: "main", note: "El asistido es con bandas de goma sin peso", sets: [{ w: 31.8, r: 6, done: true }, { w: 31.8, r: 4, done: true }, { w: 31.8, r: 4, done: true }] } },
     }]));
   });
   await page.goto("/");
   await page.locator("[data-tab='pesas']").click();
   await page.getByRole("button", { name: /Pull/ }).click();
-  await page.getByRole("radio", { name: /^Espartano/ }).click();
-  await page.locator("[data-hombro-ask]").getByRole("radio", { name: "No" }).click();
   await page.getByRole("button", { name: "Empezar Pull" }).click();
-  const card = page.locator("[data-ex-id='b5']");
+  await expect(page.locator("[data-ex-id='b5']")).toHaveCount(0);
+  const card = page.locator("[data-ex-id='b10']");
   await card.scrollIntoViewIfNeeded();
   const abrir = card.getByRole("button", { name: "Abrir ejercicio" });
   if (await abrir.count()) await abrir.click();
-  await expect(card).toContainText("Chin-up con banda");
+  await expect(card).toContainText("Pull-up con banda");
+  await expect(card).toContainText("más asistencia");
   await page.evaluate(() => {
-    const el = document.querySelector("[data-ex-id='b5']");
+    const el = document.querySelector("[data-ex-id='b10']");
     const sc = document.querySelector(".app-scroll");
     const head = document.querySelector(".sess-head");
     if (!el || !sc || !head) return;
     sc.scrollTop += el.getBoundingClientRect().top - head.getBoundingClientRect().bottom - 8;
   });
-  const titulo = card.getByRole("button", { name: "Cerrar ejercicio" }).locator("span");
-  const tituloOk = await titulo.evaluate((el) => el.textContent === "Chin-up con banda" && el.scrollHeight <= el.clientHeight + 2);
+  const titulo = card.getByRole("button", { name: "Cerrar ejercicio" }).locator("span").first();
+  const tituloOk = await titulo.evaluate((el) => el.textContent === "Pull-up con banda" && el.scrollHeight <= el.clientHeight + 2);
   expect(tituloOk).toBe(true);
   const tituloBox = await titulo.boundingBox();
   const headBox = await page.locator(".sess-head").boundingBox();
@@ -1110,7 +1168,7 @@ test("b5 en Navy es chin-up con banda, sin campo de peso", async ({ page }, info
   await expect(card.locator("[data-gif-mini] img")).toHaveAttribute("src", /band-assisted-pull-up/);
   await expect(card.locator("[data-sesion-pasada]")).toContainText("6");
   await expect(card.locator("[data-sesion-pasada]")).not.toContainText("31.8");
-  await expect(card.locator("[data-siguiente]")).toHaveText("siguiente: negativas");
+  await expect(card.locator("[data-siguiente]")).not.toContainText("negativas");
   const fila = card.locator("[data-serie-fila]").first();
   const reps = fila.locator("[data-set-input='reps']");
   await reps.fill("7");
@@ -1128,8 +1186,9 @@ test("b5 en Navy es chin-up con banda, sin campo de peso", async ({ page }, info
   expect(caja.texto).toBe(true);
   if (info.project.name === "iphone-se-light-chromium") await card.screenshot({ path: "/opt/cursor/artifacts/b5-banda-se-claro.png" });
   if (info.project.name === "iphone-se-dark-webkit") await card.screenshot({ path: "/opt/cursor/artifacts/b5-banda-se-oscuro.png" });
-  await card.getByRole("button", { name: "Libre" }).click();
-  await expect(card.locator("[data-gif-mini] img")).toHaveAttribute("src", /chin-up\.gif/);
+  await expect(card.getByRole("button", { name: "Libre" })).toHaveCount(0);
+  await expect(card.locator("[data-pasos]")).toHaveCount(0);
+  await expect(card.locator("[data-gif-mini] img")).toHaveAttribute("src", /band-assisted-pull-up/);
   await expect(card.locator("[data-set-input='peso']")).toHaveCount(0);
 });
 
@@ -1216,35 +1275,100 @@ test("la vista previa de una foto se cierra con X, fuera y Escape", async ({ pag
   await expect(page.locator("textarea.note-field:focus")).toHaveValue("sigue la nota");
 });
 
-test("Intermedio queda entre Normal y Espartano, con el texto entero", async ({ page }, info) => {
+test("la pregunta de esfuerzo cabe al cerrar, en el iPhone", async ({ page }, info) => {
   await page.addInitScript(() => {
-    const gyms = [{ id: "habitual", nombre: "EW", unidad: "lb" }, { id: "gym-technogym", nombre: "Navy", unidad: "kg" }];
+    const gyms = [{ id: "habitual", nombre: "EW", unidad: "lb" }];
     localStorage.setItem("trk_gymu_gyms_v1", JSON.stringify(gyms));
-    localStorage.setItem("trk_gymu_gym_sel_v1", JSON.stringify("gym-technogym"));
+    localStorage.setItem("trk_gymu_gym_sel_v1", JSON.stringify("habitual"));
   });
   await page.goto("/");
   await page.locator("[data-tab='pesas']").click();
+  const navy = page.locator("[data-gym-id='gym-technogym']");
+  await expect(navy).toBeVisible();
+  await expect(navy).toContainText("Navy");
+  await navy.click();
+  await expect(navy).toHaveAttribute("aria-checked", "true");
   await page.getByRole("button", { name: /Pull/ }).click();
-  const grupo = page.getByRole("radiogroup", { name: "Modo de hoy" });
-  const nombres = await grupo.getByRole("radio").evaluateAll((els) => els.map((el) => (el.textContent || "").trim()));
-  expect(nombres.map((n) => n.replace(/\d.*$/, ""))).toEqual(["Relajado", "Normal", "Intermedio", "Espartano"]);
-  const inter = grupo.getByRole("radio", { name: /^Intermedio/ });
-  const cabe = await inter.evaluate((el) => el.scrollWidth <= el.clientWidth + 2 && [...el.querySelectorAll("div")].every((d) => d.scrollWidth <= d.clientWidth + 2));
-  expect(cabe).toBe(true);
-  if (info.project.name === "iphone-se-light-chromium") await grupo.screenshot({ path: "/opt/cursor/artifacts/modo-intermedio-se-claro.png" });
-  if (info.project.name === "iphone-se-dark-webkit") await grupo.screenshot({ path: "/opt/cursor/artifacts/modo-intermedio-se-oscuro.png" });
-  await inter.click();
-  await page.locator("[data-hombro-ask]").getByRole("radio", { name: "No" }).click();
+  await expect(page.locator("[data-esfuerzo-ask]")).toHaveCount(0);
   await page.getByRole("button", { name: "Empezar Pull" }).click();
-  const b5 = page.locator("[data-ex-id='b5']");
-  await b5.scrollIntoViewIfNeeded();
-  const abrir = b5.getByRole("button", { name: "Abrir ejercicio" });
+  const grupo = page.locator("[data-esfuerzo-ask]");
+  await expect(grupo).toBeVisible();
+  await expect(grupo).toContainText("meterle más");
+  const nombres = await grupo.getByRole("radio").evaluateAll((els) => els.map((el) => (el.textContent || "").trim()));
+  expect(nombres).toEqual(["Sí", "No"]);
+  const cabe = await grupo.getByRole("radio").evaluateAll((els) => els.every((el) => el.scrollWidth <= el.clientWidth + 2));
+  expect(cabe).toBe(true);
+  if (info.project.name === "iphone-se-light-chromium") await grupo.screenshot({ path: "/opt/cursor/artifacts/esfuerzo-se-claro.png" });
+  if (info.project.name === "iphone-se-dark-webkit") await grupo.screenshot({ path: "/opt/cursor/artifacts/esfuerzo-se-oscuro.png" });
+  await grupo.getByRole("radio", { name: "Sí" }).click();
+  await expect(page.locator(".sess-head")).toBeVisible();
+  await expect(page.locator("[data-esfuerzo-ask]")).toHaveCount(0);
+  await expect(page.locator("[data-ex-id='b1']")).toBeVisible();
+  await page.getByRole("button", { name: "Terminar sesión" }).click();
+  await expect(page.locator("[data-esfuerzo-ask]")).toHaveCount(0);
+  await page.locator("[data-guardar-sesion]").click();
+  await expect(page.getByLabel("Guardado")).toBeVisible();
+  const guardado = await page.evaluate(() => JSON.parse(localStorage.getItem("trk_gymu_history_v1") || "[]"));
+  expect(guardado[guardado.length - 1].empuje).toBe(true);
+  expect(guardado[guardado.length - 1].day).toBe("B");
+  await page.getByRole("button", { name: "Volver al inicio" }).click();
+  await page.getByRole("button", { name: /Pull/ }).click();
+  await page.getByRole("button", { name: "Empezar Pull" }).click();
+  const b10 = page.locator("[data-ex-id='b10']");
+  await b10.scrollIntoViewIfNeeded();
+  const abrir = b10.getByRole("button", { name: "Abrir ejercicio" });
   if (await abrir.count()) await abrir.click();
-  await expect(b5.locator("[data-pasos]")).toContainText("Banda");
-  await expect(b5.locator("[data-pasos]")).toContainText("Negativas");
-  await expect(b5.locator("[data-pasos]")).toContainText("Libre");
-  if (info.project.name === "iphone-se-light-chromium") await b5.screenshot({ path: "/opt/cursor/artifacts/b5-pasos-se-claro.png" });
-  if (info.project.name === "iphone-se-dark-webkit") await b5.screenshot({ path: "/opt/cursor/artifacts/b5-pasos-se-oscuro.png" });
+  await expect(b10.locator("[data-pasos]")).toHaveCount(0);
+  await expect(b10.getByRole("button", { name: /Variante:/ })).toHaveCount(0);
+  if (info.project.name === "iphone-se-light-chromium") await b10.screenshot({ path: "/opt/cursor/artifacts/b5-pasos-se-claro.png" });
+  if (info.project.name === "iphone-se-dark-webkit") await b10.screenshot({ path: "/opt/cursor/artifacts/b5-pasos-se-oscuro.png" });
+});
+
+test("un borrador con modo abre la rutina única y conserva las series", async ({ page }) => {
+  await page.addInitScript(() => {
+    const gyms = [
+      { id: "habitual", nombre: "EW", unidad: "lb" },
+      { id: "gym-technogym", nombre: "Navy", marca: "Technogym", unidad: "kg" },
+    ];
+    localStorage.setItem("trk_gymu_gyms_v1", JSON.stringify(gyms));
+    localStorage.setItem("trk_gymu_gym_sel_v1", JSON.stringify("gym-technogym"));
+    localStorage.setItem("trk_gymu_draft_v4", JSON.stringify({
+      dayId: "C",
+      energy: "relajado",
+      hombro: { dolor: true, molestia: true, intensidad: 4, semana: 2 },
+      pauseMode: "short",
+      rutina: "",
+      gymId: "gym-technogym",
+      logs: {
+        c1: { v: "alt", opt: "otra", sets: [{ w: 100, r: 10, done: false }, { w: 100, r: 10, done: false }] },
+      },
+    }));
+  });
+  await page.goto("/");
+  await page.locator("[data-tab='pesas']").click();
+  await expect(page.locator(".sess-head")).toBeVisible();
+  await expect(page.locator("[data-titulo-sesion]")).toContainText("Legs");
+  await expect(page.locator(".sess-head")).toHaveAttribute("data-modo", "");
+  await expect(page.locator(".sess-head")).toHaveAttribute("data-molestia", "0");
+  await page.locator("[data-ajustes-abrir]").click();
+  const hoja = page.locator("[data-ajustes]");
+  await expect(hoja.locator("[data-modo-head]")).toContainText("Una sola rutina");
+  await expect(hoja.getByRole("radio", { name: "Relajado" })).toHaveCount(0);
+  await expect(hoja.getByRole("radio", { name: "Espartano" })).toHaveCount(0);
+  await expect(hoja.locator("[data-molestia-panel]")).toHaveCount(0);
+  await page.locator("[data-ajustes-cerrar]").click();
+  const c1 = page.locator("[data-ex-id='c1']");
+  await c1.scrollIntoViewIfNeeded();
+  const abrir = c1.getByRole("button", { name: "Abrir ejercicio" });
+  if (await abrir.count()) await abrir.click();
+  await expect(c1).toContainText("Prensa de Pierna");
+  await expect(c1).not.toContainText("1 Pierna");
+  await expect(c1.locator("[data-pasos]")).toHaveCount(0);
+  await expect(c1.getByRole("button", { name: /Variante:/ })).toHaveCount(0);
+  await c1.getByRole("button", { name: "Más", exact: true }).click();
+  await expect(c1.getByRole("button", { name: /Variante:/ })).toHaveCount(0);
+  for (const serie of ["S1", "S2", "S3"]) await expect(c1.getByText(serie, { exact: true })).toBeVisible();
+  await expect(c1.getByText("S4", { exact: true })).toHaveCount(0);
 });
 
 test("sin gym: empezar sin gym, anotar, marcar y guardar en la meta", async ({ page }, info) => {

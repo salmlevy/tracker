@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { DAYS } from "./dias.js";
 import { CORPORAL, diaDeSesion } from "./escala.js";
 import { esCargaAxial } from "./gyms.js";
-import { crearSustituto, equivalentesDe, lineaMaquina, maquinaDeGym, maquinaEnNota, maquinasDeSesion, mediaMaquina, patronDe, registrarMaquina, validarSustituto } from "./sustitutos.js";
+import { crearSustituto, equivalentesDe, lineaMaquina, maquinaDeGym, maquinaEnNota, maquinasDeSesion, mediaMaquina, nombreMaquinaVisible, patronDe, registrarMaquina, validarSustituto } from "./sustitutos.js";
 
 const ids = new Set();
 for (const dia of ["A", "B", "C"]) {
@@ -57,6 +57,9 @@ assert.equal(maquinaEnNota("Máquina: poleas"), "poleas");
 assert.equal(maquinaEnNota("maquina: y si con barra"), "");
 assert.equal(maquinaEnNota("Máquina: y sí con barra"), "");
 assert.equal(maquinaEnNota("Máquina: si con barra"), "");
+assert.equal(nombreMaquinaVisible("y si con barra"), "");
+assert.equal(nombreMaquinaVisible("Si. Peso"), "");
+assert.equal(nombreMaquinaVisible("pec deck"), "pec deck");
 assert.equal(maquinaEnNota("máquina de pec deck"), "pec deck");
 assert.equal(maquinaEnNota("en la máquina press en poleas."), "press en poleas");
 assert.equal(maquinaEnNota("Máquina: hoy me sentí muy bien"), "");

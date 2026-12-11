@@ -106,6 +106,7 @@ export function metaSemanal(hist, runs, today, timeZone) {
     semana: semanaBloque(todayK, timeZone),
     semanas: BLOQUE_SEMANAS,
     hasta: META_HASTA_TEXTO,
+    vigente: !!(todayK && todayK <= META_HASTA),
     racha: rachaSemanas(mapa, lunes),
     faltoAyer: huboAntes && !ayerHay && !hoyHay,
     hoyHay,
@@ -118,5 +119,6 @@ export function textoRacha(n) {
 }
 
 export function textoSemana(model) {
+  if (!model || !model.vigente) return "Esta semana";
   return "Semana " + model.semana + " de " + model.semanas + " rumbo al " + model.hasta;
 }

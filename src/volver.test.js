@@ -25,7 +25,7 @@ assert.equal(vie.faltaAyerQue, "Gym");
 assert.equal(vie.hoyEsRegreso, false);
 assert.equal(vie.siguienteNumero, vie.total + 1);
 assert.equal(vie.semana, 2);
-assert.equal(lineaSinCulpa(vie, "Push", true), "Ayer no se pudo y está bien. Hoy toca Push, sin compensar nada. Si te cuesta, hazla en Relajado.");
+assert.equal(lineaSinCulpa(vie, "Push", true), "Ayer no se pudo y está bien. Hoy toca Push, sin compensar nada. Si algo molesta, cambia solo ese ejercicio.");
 
 const tras = regresoStats([...hist, g("2026-10-23T15:00:00Z", "A")], runs, "2026-10-23", TZ);
 assert.equal(tras.hoyEsRegreso, true);

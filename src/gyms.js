@@ -19,6 +19,10 @@ export function gymHabitual() {
   return { id: HABITUAL_ID, nombre: NOMBRE_EW, marca: "", unidad: "lb", incremento: 5, lat: null, lng: null };
 }
 
+export function gymNavy() {
+  return { id: TECHNOGYM_ID, nombre: NOMBRE_NAVY, marca: "Technogym", unidad: "kg", incremento: 5, lat: null, lng: null };
+}
+
 export function formatoNum(n) {
   const x = Math.round(Number(n) * 1000) / 1000;
   if (!Number.isFinite(x)) return "0";
@@ -215,13 +219,10 @@ export function asegurarGyms(gyms, hist) {
   const iHab = lista.findIndex((g) => g.id === HABITUAL_ID);
   if (iHab < 0) lista.unshift(gymHabitual());
   else lista[iHab] = { ...gymHabitual(), ...lista[iHab], id: HABITUAL_ID, nombre: NOMBRE_EW };
-  const hay = (hist || []).some((s) => gymAtribuido(s, lista) === idTechnogymDe(lista) || sesionTechnogymInequivoca(s));
   const idxNavy = lista.findIndex((g) => g.id === TECHNOGYM_ID);
-  if (idxNavy >= 0 && (lista[idxNavy].nombre === "Technogym" || lista[idxNavy].nombre === "Gym")) {
-    lista[idxNavy] = { ...lista[idxNavy], nombre: NOMBRE_NAVY, marca: lista[idxNavy].marca || "Technogym", unidad: "kg" };
-  }
-  if (hay && !lista.some((g) => g.id === idTechnogymDe(lista) && g.unidad === "kg" && /technogym/i.test((g.marca || "") + (g.nombre || "")))) {
-    lista.push({ id: TECHNOGYM_ID, nombre: NOMBRE_NAVY, marca: "Technogym", unidad: "kg", incremento: 5, lat: null, lng: null });
+  if (idxNavy < 0) lista.push(gymNavy());
+  else if (lista[idxNavy].nombre === "Technogym" || lista[idxNavy].nombre === "Gym" || !lista[idxNavy].nombre) {
+    lista[idxNavy] = { ...lista[idxNavy], nombre: NOMBRE_NAVY, marca: lista[idxNavy].marca || "Technogym", unidad: lista[idxNavy].unidad || "kg" };
   }
   return lista.map(sembrarMaquinaNavy);
 }
