@@ -71,8 +71,8 @@ assert.equal(enNube[1].logs.b1.sets[0].w, 105);
 assert.equal(JSON.parse(payload.datos[TROTE_KEY]).runs[0].id, "r1");
 
 assert.equal(historialReal(hist).length, 3);
-assert.equal(fechaUltimoHecho(hist, "B", "b1", "main"), "2026-12-10");
-assert.equal(diasDesdeEjercicio(hist, "B", "b1", "main", "2026-12-16"), 6);
+assert.equal(fechaUltimoHecho(hist, "B", "b1"), "2026-12-10");
+assert.equal(diasDesdeEjercicio(hist, "B", "b1", "2026-12-16"), 6);
 const sube = pasoSiguiente(100, 12, { lo: 8, hi: 12, step: 5, type: "weight" });
 assert.ok(sube.w > 100, "sin hueco la doble progresión sube el peso");
 assert.equal(frenoPorHueco(6), null);
@@ -89,8 +89,8 @@ const hueco = [
   },
 ];
 assert.equal(historialReal(hueco).length, 2);
-assert.equal(fechaUltimoHecho(hueco, "B", "b1", "main"), "2026-11-01");
-const dias = diasDesdeEjercicio(hueco, "B", "b1", "main", "2026-12-16");
+assert.equal(fechaUltimoHecho(hueco, "B", "b1"), "2026-11-01");
+const dias = diasDesdeEjercicio(hueco, "B", "b1", "2026-12-16");
 assert.ok(dias >= 21, "varias semanas " + dias);
 const base = [{ w: 100, r: 12 }, { w: 100, r: 12 }, { w: 100, r: 12 }];
 const suave = aplicarHuecoAlPlan(base, ex, dias, false);

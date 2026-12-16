@@ -292,7 +292,7 @@ function resolverPlan(hist, dayId, ex, v, mode, gym, gyms, ret, extra) {
     const built = retPlanFor(fuente, ex, v, ret);
     if (built) return { sets: ajustarAlStack(built.sets, ex, gym), sugerencia: null, propio: true, hist: hist || [], retBuilt: built };
   }
-  const diasEj = !legado && !(ex && ex.warm) ? diasDesdeEjercicio(fuente, dayId, ex.id, v, info.hoy, info.timeZone) : null;
+  const diasEj = !legado && !(ex && ex.warm) ? diasDesdeEjercicio(fuente, dayId, ex.id, info.hoy, info.timeZone) : null;
   const freno = frenoPorHueco(diasEj);
   let sets = planFor(fuente, dayId, ex, v, freno ? "hold" : mode, gymId, gyms, gym);
   if (freno && freno.pct < 0.999 && !(info.pausa && info.pausa.activo)) {
