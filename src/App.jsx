@@ -3,10 +3,11 @@ import { createPortal } from "react-dom";
 import { parseNota, applyParsedProtocol, hydrateTroteFromNotas, formatPlanLines, planIsEmpty } from "./parseNota.js";
 import { HOMBRO_KEY, HOMBRO_DIAS, DOLOR_MAX, registrar, semanaRehab, bumpRehab, rehabCatalog, curvaDolor } from "./hombro.js";
 import { MODO_INFO, isModo, capSets } from "./modo.js";
-import { RUTINA_ID, conDolorEnFondos, diaUnico, minutosDe, planArranque } from "./rutina.js";
+import { ALT_A1_MANGUERAS, RUTINA_ID, conDolorEnFondos, diaUnico, minutosDe, planArranque } from "./rutina.js";
 import { OPCION_NORMAL, OPCION_SI, PREGUNTA_EMPUJE, aplicarEmpuje } from "./esfuerzo.js";
+import { anexarSesion } from "./guardar.js";
 import { agregarExtra, extrasDelDia, logsDeCierre, quitarExtra, siguienteExtra } from "./extras.js";
-import { aplicarPausa, estadoPausa, histParaProgresion, marcaPausa } from "./pausa.js";
+import { aplicarPausa, estadoPausa, frenoPorHueco, histParaProgresion, marcaPausa } from "./pausa.js";
 import { ajustarAlStack, anotarPeso, aplicarPausaEnStack, desdeKg, esNavy, pesoDeTrabajo, planEnStack, saltoKg, verPeso } from "./equipo.js";
 import { activeType, afterCompleteOpenIds, altPrevSets, applyVuelta, cuesFor, firstPendingExId, fmtClock, isKeyboardChromeOpen, keyboardInsetPx, lastOptFor, nextSessionExId, noteFixedBox, optLabel, padPlan, referenciaHref, resolveOpt, sessionExIds, shouldDockNote, stopVuelta, viewEx, vueltaHeldSec, youtubeHref } from "./exTools.js";
 import { DAYS, ORDER } from "./dias.js";
@@ -28,10 +29,9 @@ const hoyLocal = () => dateKey(new Date(), deviceTimeZone()) || new Date().toISO
 import { HINT_DICTADO, adjuntoEventProps, aplicarDictado, dictadoErrorText, esDictadoNativo, filesFromClipboard, modoDictado, prepareUpload, runExtra, runFacts, runHasMark, runTypeWord, signAdjunto, transcripcion, uploadAdjunto, uploadErrorText } from "./adjuntos.js";
 import { GYM_KEY, GYM_SEL_KEY, HABITUAL_ID, TECHNOGYM_ID, aUnidad, armarSugerencia, asegurarGyms, claveVariante, crearGym, esCargaAxial, etiquetaGym, gymDeSerie, gymDeSesion, incrementoDefault, leerUbicacion, marcaDeTexto, normalizarGym, pasoNativo, permisoUbicacion, proponerGym, sellarSesion, tieneHistorialEjercicio, usarHistorialPropio } from "./gyms.js";
 import { lastTwoGym, pesoLeido, sesionTocaGym, textoSesionPasada } from "./historial.js";
-import { diaQueToca, historialReal, serieDudosa, ultimaSesion } from "./planDia.js";
+import { diaQueToca, diasDesdeEjercicio, historialReal, serieDudosa, ultimaSesion } from "./planDia.js";
 import { pasoSiguiente, textoSiguiente } from "./progresion.js";
 import { enNavy } from "./b5.js";
-import { firmaLogs } from "./firmaLogs.js";
 import { MAQ_KEY, claveMaquina, lineaComparacion, lineaMaquina, maquinaDeGym, maquinaEnNota, maquinasDeSesion, mediaMaquina, musculoDe, registrarMaquina } from "./sustitutos.js";
 /* Variante para comparar con la tarjeta sin miniatura. Esta rama la muestra; la otra no. */
 const GIF_MINI = true;
@@ -292,7 +292,13 @@ function resolverPlan(hist, dayId, ex, v, mode, gym, gyms, ret, extra) {
     const built = retPlanFor(fuente, ex, v, ret);
     if (built) return { sets: ajustarAlStack(built.sets, ex, gym), sugerencia: null, propio: true, hist: hist || [], retBuilt: built };
   }
-  let sets = planFor(fuente, dayId, ex, v, mode, gymId, gyms, gym);
+  const diasEj = !legado && !(ex && ex.warm) ? diasDesdeEjercicio(fuente, dayId, ex.id, info.hoy, info.timeZone) : null;
+  const freno = frenoPorHueco(diasEj);
+  let sets = planFor(fuente, dayId, ex, v, freno ? "hold" : mode, gymId, gyms, gym);
+  if (freno && freno.pct < 0.999 && !(info.pausa && info.pausa.activo)) {
+    const enHueco = aplicarPausaEnStack(sets, shown, gym, freno.pct);
+    sets = enHueco || ajustarAlStack(aplicarPausa(sets, ex, freno.pct), ex, gym);
+  }
   if (!legado && info.pausa && info.pausa.activo && !(ex && ex.warm)) {
     const enKg = aplicarPausaEnStack(sets, shown, gym, info.pausa.pct);
     sets = enKg || ajustarAlStack(aplicarPausa(sets, ex, info.pausa.pct), ex, gym);
@@ -315,9 +321,12 @@ function logsEnPrincipal(logs) {
   Object.keys(next).forEach((id) => {
     const l = next[id];
     if (!l || typeof l !== "object" || Array.isArray(l) || id === "_extras") return;
-    if ((l.v && l.v !== "main") || l.opt) {
+    const banda = id === "a1" && l.banda === true;
+    if ((l.v && l.v !== "main") || l.opt || banda) {
       const fijo = { ...l, v: "main" };
       delete fijo.opt;
+      if (banda) fijo.banda = true;
+      else delete fijo.banda;
       next[id] = fijo;
     }
   });
@@ -331,6 +340,7 @@ function planInfo(energy, pausa, hist, dayId, day, empujeAhora) {
     empuje: !legado && empujeAhora === true,
     serieExtraId: !legado && day ? (((day.ex || []).find((e) => e && !e.warm) || {}).id || "") : "",
     timeZone: deviceTimeZone(),
+    hoy: dateKey(new Date(), deviceTimeZone()),
   };
 }
 const PausaAviso = ({ pausa }) => {
@@ -2014,6 +2024,7 @@ const Home = ({ hombroReg, hist, gyms, gymId, propuesta, avisoGym, onElegirGym, 
 /* ============ TARJETA DE EJERCICIO ============ */
 const ExCard = ({ ex, dayId, hist, mode, open, onToggle, onCollapse, log, setLog, viewU, setUnit, gym, gyms, catalogo, ret, planExtra, fb, onCambio, onCambioDismiss, onCambioText, dolorInicio, sinEquipo, onQuitar, planUnico, onMarcarDolor }) => {
   const v = planUnico ? "main" : (log.v || "main");
+  const banda = !!(planUnico && ex.id === "a1" && ex.alt && log.banda);
   const recMaq = maquinaDeGym(gym, ex.id);
   const maqGuardada = recMaq.confirmada ? recMaq.nombre : "";
   const histUso = useMemo(() => {
@@ -2030,7 +2041,7 @@ const ExCard = ({ ex, dayId, hist, mode, open, onToggle, onCollapse, log, setLog
   }, [hist, maqGuardada, ex.id]);
   const shown = viewEx(ex, v);
   const pasoUi = (ex.pasos || []).find((p) => p.id === (v || "main"));
-  const name = (pasoUi && pasoUi.n) || (v === "alt" && ex.alt ? ex.alt.n : ex.n);
+  const name = banda ? ex.alt.n : ((pasoUi && pasoUi.n) || (v === "alt" && ex.alt ? ex.alt.n : ex.n));
   const maqMostrada = String(log.maquina != null ? log.maquina : (recMaq.nombre || "")).trim();
   const subMaq = lineaMaquina(maqMostrada);
   const otroGym = !!(gym && gym.id !== HABITUAL_ID);
@@ -2162,7 +2173,7 @@ const ExCard = ({ ex, dayId, hist, mode, open, onToggle, onCollapse, log, setLog
   const paso = esNavy(gym) ? desdeKg(saltoKg(ex.id), ex.u === "kg" ? "kg" : "lb") : pasoNativo(gym, shown);
   const hdrBtn = { width: 40, height: 40, flexShrink: 0, padding: 0, boxSizing: "border-box" };
   const mediaMaq = maqMostrada ? mediaMaquina(maqMostrada, ex) : null;
-  const gifV = mediaMaq && mediaMaq.gif ? mediaMaq.v : (v || "main");
+  const gifV = banda ? "alt" : (mediaMaq && mediaMaq.gif ? mediaMaq.v : (v || "main"));
   const gifSrc = GIF_MINI ? previewSrc(ex, gifV, gifV === "alt" ? null : opt, maqMostrada) : null;
   const refHref = v === "alt" ? "" : referenciaHref(ex.ref);
   const ytDeFicha = v === "alt" && ex.alt && ex.alt.yt ? ex.alt.yt : ex.yt;
@@ -2202,7 +2213,10 @@ const ExCard = ({ ex, dayId, hist, mode, open, onToggle, onCollapse, log, setLog
             <button type="button" data-quitar-extra aria-label="Quitar ejercicio extra" onClick={(e) => { e.stopPropagation(); onQuitar(); }} className="rounded-lg font-bold" style={{ width: 44, height: 44, flexShrink: 0, fontSize: 22, lineHeight: "40px", color: C.mut, background: "transparent", border: `1px solid ${C.line}` }}>×</button>
           )}
         </div>
-        {!sinEquipo && subMaq ? <div data-maquina-linea style={{ fontSize: 13, fontWeight: 600, color: C.mut, lineHeight: "18px", marginTop: 2 }}>{subMaq}</div> : null}
+        {!sinEquipo && subMaq && !banda ? <div data-maquina-linea style={{ fontSize: 13, fontWeight: 600, color: C.mut, lineHeight: "18px", marginTop: 2 }}>{subMaq}</div> : null}
+        {planUnico && ex.id === "a1" && ex.alt ? (
+          <button type="button" data-a1-alterno onClick={(e) => { e.stopPropagation(); setLog(sellar({ ...log, v: "main", banda: !banda })); }} style={{ display: "block", width: "fit-content", marginTop: 2, minHeight: 32, padding: 0, background: "transparent", color: C.acc, fontSize: 13, fontWeight: 700 }}>{banda ? "Volver al chest press" : "En banca con mangueras"}</button>
+        ) : null}
         {compMaq ? <div style={{ fontSize: 13, color: C.mut }}>{compMaq}</div> : null}
         {ex.elegir && ex.opts ? (
           <div data-alternativa className="flex gap-2" role="radiogroup" aria-label="Alternativa" style={{ marginTop: 8 }}>
@@ -2236,7 +2250,7 @@ const ExCard = ({ ex, dayId, hist, mode, open, onToggle, onCollapse, log, setLog
             <div data-tips className="flex flex-col gap-2" style={{ padding: "2px 0 6px" }}>
               <div className="flex items-start" style={{ gap: 8 }}>
                 <div className="flex flex-col" style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                  {cuesFor(ex, v, opt).map((c, i) => (
+                  {cuesFor(ex, banda ? "alt" : v, opt).map((c, i) => (
                     <div key={i} className="flex items-start gap-2">
                       <span style={{ color: C.dim, fontSize: 12, lineHeight: "18px" }}>•</span>
                       <span style={{ fontSize: 13, color: C.mut }}>{c}</span>
@@ -2346,11 +2360,12 @@ function buildExport(hist, trote, gyms) {
       const l = s.logs && s.logs[e.id] ? norm(s.logs[e.id]) : null;
       const sets = l ? l.sets.filter((x) => x && x.done) : [];
       if (!sets.length) return;
-      const isAlt = l.v === "alt" && e.alt;
+      const enMangueras = e.id === "a1" && l.banda === true;
+      const isAlt = !enMangueras && l.v === "alt" && e.alt;
       ejercicios.push({
         id: e.id,
-        nombre: isAlt ? e.alt.n : e.n,
-        variante: isAlt ? "si" : "no",
+        nombre: enMangueras ? ALT_A1_MANGUERAS.n : (isAlt ? e.alt.n : e.n),
+        variante: enMangueras || isAlt ? "si" : "no",
         unidad_peso: e.u === "kg" ? "kg" : "lbs",
         el_peso_es: loadMeta(e),
         series: sets.map((x, i) => {
@@ -2994,17 +3009,14 @@ const Done = (props) => {
     guardando.current = true;
     setStatus("saving");
     const sesion = buildSession(empujeValor);
-    const firma = firmaLogs(sesion.logs);
-    const repetida = !!(firma && hist.some((s) => s && s.day === sesion.day && firmaLogs(s.logs) === firma));
-    if (repetida) {
+    const guardado = anexarSesion(hist, sesion);
+    if (guardado.duplicada) {
       if (onCerrar) onCerrar();
-      const dia = String(sesion.date || "").slice(0, 10);
-      const recien = hist.some((s) => s && s.day === sesion.day && String(s.date || "").slice(0, 10) === dia && firmaLogs(s.logs) === firma);
-      setStatus(recien ? "ok" : "copia");
+      setStatus(guardado.recien ? "ok" : "copia");
       return;
     }
     if (onMaquinas) onMaquinas(sesion.logs);
-    const h2 = [...hist, sesion];
+    const h2 = guardado.hist;
     const ok = await stSet(HKEY, h2);
     if (ok) savedRef.current = { date: h2[h2.length - 1].date, hist: h2 };
     try { if (window.pushSesion) window.pushSesion(sesion, { ...DAYS, [dayId]: day }); } catch (e) {}

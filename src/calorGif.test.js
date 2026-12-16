@@ -21,7 +21,9 @@ for (const dayId of ["A", "B", "C"]) {
   assert.ok(warm.length >= 4, dayId);
   for (const ex of warm) {
     if (ex.id === "a12r") {
-      assert.equal(previewSrc(ex, "main"), null, "face pull sin un gif de otro gesto");
+      const src = previewSrc(ex, "main");
+      assert.ok(src && src.includes("cable-standing-rear-delt-row-with-rope"), "face pull");
+      anotar(dayId + " " + ex.id, src);
       anotar(dayId + " " + ex.id + " alt", previewSrc(ex, "alt"));
       continue;
     }

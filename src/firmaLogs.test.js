@@ -24,7 +24,8 @@ assert.equal(logsRepetidos([c], a.logs), false);
 assert.equal(logsRepetidos([c], { c1: { v: "main", sets: [{ w: 100, r: 10, done: false }] } }), false);
 
 const quedaron = sinCopias([c, copia, a]);
-assert.deepEqual(quedaron.map((s) => s.day), ["C", "A"]);
-assert.equal(quedaron[0].date, "2026-11-16");
+assert.deepEqual(quedaron.map((s) => s.date), ["2026-11-16", "2026-11-18", "2026-11-18"]);
+const mismoDia = { ...copia, savedAt: "2026-11-18T20:00:00.000Z" };
+assert.equal(sinCopias([copia, mismoDia]).length, 1);
 
 console.log("firmaLogs ok");

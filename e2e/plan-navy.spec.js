@@ -51,7 +51,7 @@ test("día C en Navy: la prensa no pasa de 190 kg y el gif es el de la máquina"
   const legs = page.getByRole("button", { name: /Legs/ });
   await legs.scrollIntoViewIfNeeded();
   await expect(legs).toContainText("TE TOCA");
-  await expect(page.getByRole("button", { name: /Pull/ })).toContainText("hace 18");
+  await expect(page.getByRole("button", { name: /Pull/ })).toContainText("hace 6");
   if (info.project.name === "iphone-14-light-chromium") await page.screenshot({ path: "/opt/cursor/artifacts/plan-inicio-claro.png" });
   if (info.project.name === "iphone-14-dark-chromium") await page.screenshot({ path: "/opt/cursor/artifacts/plan-inicio-oscuro.png" });
 
@@ -63,7 +63,8 @@ test("día C en Navy: la prensa no pasa de 190 kg y el gif es el de la máquina"
   const abrir = c1.getByRole("button", { name: "Abrir ejercicio" });
   if (await abrir.count()) await abrir.click();
   const peso = c1.locator("[data-set-input='peso']").first();
-  await expect(peso).toHaveValue("120");
+  /* 16 nov fue 150 kg. Al 8 dic van 22 días de esa prensa: baja un poco, no sube, y no pasa de 190. */
+  await expect(peso).toHaveValue("140");
   const mostrado = Number(await peso.inputValue());
   expect(mostrado).toBeLessThanOrEqual(190);
   expect(mostrado % 10).toBe(0);

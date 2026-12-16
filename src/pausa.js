@@ -11,6 +11,26 @@
 import { dateKey, daysBetween, doneSetsOf, roundToStep } from "./regreso.js";
 import { historialReal } from "./planDia.js";
 
+/* Dos semanas sin ese ejercicio: no subir. Varias semanas (21 días): bajar un poco. */
+export const HUECO_SIN_SUBIR = 14;
+export const HUECO_BAJAR = 21;
+
+export function frenoPorHueco(dias) {
+  const g = Number(dias);
+  if (!(g >= HUECO_SIN_SUBIR)) return null;
+  if (g >= HUECO_BAJAR) return { subir: false, pct: 0.9 };
+  return { subir: false, pct: 1 };
+}
+
+/* null = el plan que ya creció se queda. Si hay hueco, estos sets son los de la última sesión, sin subida. */
+export function aplicarHuecoAlPlan(sets, ex, dias, pausaActiva) {
+  const freno = frenoPorHueco(dias);
+  if (!freno) return null;
+  const base = (sets || []).map((s) => ({ ...s }));
+  if (pausaActiva || !(freno.pct < 0.999)) return base;
+  return aplicarPausa(base, ex, freno.pct);
+}
+
 export function planPausa(gapDays) {
   const g = Number(gapDays);
   if (!(g >= 7)) return null;

@@ -50,7 +50,8 @@ assert.equal(topeKg("c2"), null);
 assert.equal(saltoKg("c8"), 10);
 assert.equal(topeKg("c8"), 190);
 
-/* 20 nov Día B. Una copia idéntica el 2 dic no cuenta. Al 8 dic van 18 días. */
+/* 20 nov Día B y la misma carga el 2 dic. Las dos se guardan.
+   Al 8 dic van 6 días desde la última, no 18. */
 const pull = {
   date: "2026-11-20T18:00:00",
   day: "B",
@@ -59,9 +60,10 @@ const pull = {
 };
 const copia = { ...pull, date: "2026-12-02T18:00:00" };
 const hist = [pull, copia];
-assert.equal(historialReal(hist).length, 1);
-assert.equal(diasDesde(hist, "2026-12-08", null), 18);
-assert.equal(estadoPausa(hist, "2026-12-08").gapDays, 18);
+assert.equal(historialReal(hist).length, 2);
+assert.equal(diasDesde(hist, "2026-12-08", null), 6);
+assert.equal(estadoPausa(hist, "2026-12-08").gapDays, 6);
+assert.equal(estadoPausa(hist, "2026-12-08").activo, false);
 assert.equal(diaQueToca(hist), "C");
 assert.equal(diaQueToca([{ date: "2026-11-18", day: "C", logs: { c1: { v: "main", sets: [hecho(100, 8)] } } }]), "A");
 

@@ -385,6 +385,19 @@ function catalogo() {
   return map;
 }
 
+/* 11 dic 2026: en a1 no había alterno. El press que anota es en banca con mangueras.
+   Mismas series, misma etiqueta de peso. El historial de polea no se reescribe. */
+export const ALT_A1_MANGUERAS = {
+  n: "Chest press en banca con mangueras",
+  lbl: "stack total",
+  factor: 1,
+  cues: [
+    "Banco plano, espalda apoyada",
+    "Mangueras o bandas, no la polea",
+    "Empuja al frente y baja controlado",
+  ],
+};
+
 function armarEjercicio(byId, id, n, extra) {
   const src = byId[id];
   if (!src) return null;
@@ -454,7 +467,9 @@ export function diaUnico(dayId) {
     bloques.forEach((sec) => {
       const ids = [];
       sec.ids.forEach(([id, n]) => {
-        const ex = armarEjercicio(byId, id, n, { descanso: sec.descanso, par: sec.par || "" });
+        const extra = { descanso: sec.descanso, par: sec.par || "" };
+        if (id === "a1") extra.alt = ALT_A1_MANGUERAS;
+        const ex = armarEjercicio(byId, id, n, extra);
         if (!ex) return;
         work.push(ex);
         ids.push(ex.id);

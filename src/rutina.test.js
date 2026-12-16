@@ -50,7 +50,8 @@ for (const id of ["A", "B", "C"]) {
     const src = previewSrc(e, "main");
     const alt = previewSrc(e, "alt");
     if (e.id === "a12r") {
-      assert.equal(src, null, "el face pull no usa un gif de otro gesto");
+      assert.ok(src && src.includes("cable-standing-rear-delt-row-with-rope"), "face pull sin su gif");
+      assert.equal((src || "").includes("cable-rear-delt-row-with-rope.gif"), false);
       assert.ok(e.yt, "face pull sin video");
     } else {
       assert.ok(src && /\.gif/.test(src), e.id + " sin gif de calentamiento");
@@ -109,6 +110,17 @@ const minC = minutosDe(legs);
 assert.ok(minC.total >= 58 && minC.total <= 64, "legs total " + minC.total);
 const push = diaUnico("A");
 assert.equal(push.ex.some((e) => e.id === "a1"), true);
+const a1unico = push.ex.find((e) => e.id === "a1");
+assert.equal(a1unico.nSets, 4);
+assert.equal(a1unico.alt.n, "Chest press en banca con mangueras");
+assert.equal(a1unico.alt.lbl, a1unico.lbl);
+assert.equal(a1unico.alt.factor, 1);
+assert.deepEqual(a1unico.rng, DAYS.A.ex.find((e) => e.id === "a1").rng);
+assert.equal(previewSrc(a1unico, "alt"), CLIPS_CDN + "pectorals/band-bench-press.gif");
+assert.ok(previewSrc(a1unico, "main", null, "poleas").includes("cable-seated-chest-press"));
+assert.equal(DAYS.A.ex.find((e) => e.id === "a1").alt.n, "Press Mancuernas Plano");
+assert.equal(push.ex.find((e) => e.id === "a6").alt.n, DAYS.A.ex.find((e) => e.id === "a6").alt.n);
+assert.equal(push.ex.find((e) => e.id === "a6").nSets, 3);
 assert.equal(push.ex.some((e) => e.id === "a2" || e.id === "a8" || e.id === "a9"), false);
 assert.equal(push.ex.find((e) => e.id === "a12r").warm, true);
 assert.equal(push.ex.find((e) => e.id === "wRotE").nSets, 2);

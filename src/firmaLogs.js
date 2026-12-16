@@ -28,15 +28,30 @@ export function logsRepetidos(hist, logs) {
   return (hist || []).some((s) => s && firmaLogs(s.logs) === f);
 }
 
-/* La primera sesión con esos logs se queda. Las copias posteriores no cuentan. */
+function diaCivil(s) {
+  return String((s && s.date) || "").slice(0, 10);
+}
+
+/* Un segundo toque el mismo día, con los mismos números, no se vuelve a guardar.
+   Otra fecha con los mismos pesos sí es otra sesión. */
+export function sesionDuplicada(hist, sesion) {
+  const f = firmaLogs(sesion && sesion.logs);
+  const dia = diaCivil(sesion);
+  if (!f || !dia) return false;
+  return (hist || []).some((s) => s && s.day === sesion.day && diaCivil(s) === dia && firmaLogs(s.logs) === f);
+}
+
+/* Dos guardados idénticos del mismo día cuentan una vez.
+   La misma carga semanas después se queda: es la última sesión de verdad. */
 export function sinCopias(hist) {
   const seen = new Set();
   const out = [];
   (hist || []).forEach((s) => {
     if (!s) return;
     const f = firmaLogs(s.logs);
-    if (f && seen.has(f)) return;
-    if (f) seen.add(f);
+    const k = f ? diaCivil(s) + "#" + (s.day || "") + "#" + f : "";
+    if (k && seen.has(k)) return;
+    if (k) seen.add(k);
     out.push(s);
   });
   return out;

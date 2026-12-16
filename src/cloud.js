@@ -1,4 +1,6 @@
 /* Capa de datos: nube (Supabase) con cache local. Si no hay config, funciona 100% local. */
+import { HIST_KEY, TROTE_KEY, fusionarDatos, historialCrece, idSesionNube, payloadEstado } from "./guardar.js";
+
 const URL_SB = import.meta.env.VITE_SUPABASE_URL || "";
 const KEY_SB = import.meta.env.VITE_SUPABASE_KEY || "";
 export const CLOUD = !!(URL_SB && KEY_SB);
@@ -28,29 +30,51 @@ export function setUser(u) {
   localStorage.setItem("trk_usuario", u);
 }
 
+function leerLocal(k) {
+  try { return localStorage.getItem("trk_" + k); } catch { return null; }
+}
+
 export async function pullUser(u) {
   if (!CLOUD) return;
   const r = await sb("estado?usuario=eq." + encodeURIComponent(u) + "&select=datos");
   const rows = await r.json();
-  CACHE = (rows && rows[0] && rows[0].datos) || {};
-  Object.entries(CACHE).forEach(([k, v]) => localStorage.setItem("trk_" + k, v));
+  const nube = (rows && rows[0] && rows[0].datos) || {};
+  const local = {};
+  const h = leerLocal(HIST_KEY);
+  const t = leerLocal(TROTE_KEY);
+  if (h != null) local[HIST_KEY] = h;
+  if (t != null) local[TROTE_KEY] = t;
+  const datos = fusionarDatos(nube, local);
+  CACHE = datos;
+  Object.entries(CACHE).forEach(([k, v]) => localStorage.setItem("trk_" + k, typeof v === "string" ? v : JSON.stringify(v)));
+  if (historialCrece(nube[HIST_KEY], datos[HIST_KEY])) push();
 }
+
+let pushing = false;
+let dirty = false;
 
 function push() {
   clearTimeout(timer);
-  timer = setTimeout(() => {
-    if (!CLOUD || !USER) return;
-    sb("estado", {
-      method: "POST",
-      body: JSON.stringify({ usuario: USER, datos: CACHE, actualizado: new Date().toISOString() }),
-    }).catch(() => {});
-  }, 900);
+  timer = setTimeout(() => { flush().catch(() => {}); }, 900);
+}
+
+async function flush() {
+  if (!CLOUD || !USER) return;
+  if (pushing) { dirty = true; return; }
+  pushing = true;
+  dirty = false;
+  const body = payloadEstado(USER, { ...CACHE }, new Date().toISOString());
+  try {
+    await sb("estado", { method: "POST", body: JSON.stringify(body) });
+  } catch { /* el local ya quedó; el siguiente cambio reintenta */ }
+  pushing = false;
+  if (dirty) flush().catch(() => {});
 }
 
 /* Escritura doble: ademas del blob, guarda filas normalizadas para analisis */
 export async function pushSesion(sesion, catalogo) {
   if (!CLOUD || !USER || !sesion) return;
-  const id = USER + "|" + sesion.date;
+  const id = idSesionNube(USER, sesion);
   const dia = catalogo && catalogo[sesion.day];
   try {
     await sb("sesiones", {
