@@ -263,6 +263,12 @@ export function previewSrc(ex, v, opt, maquina) {
   if (v !== "alt" && esMaquinaPolea(maquina) && CLIP_POLEA[ex.id]) {
     return CLIPS_CDN + CLIP_POLEA[ex.id];
   }
+  /* 11 dic 2026: el alterno de a1 es press en banca con mangueras, no la polea
+     ni el press de mancuernas del catálogo viejo.
+     https://github.com/JahelCuadrado/ExerciseGymGifsDB/blob/v1.1.0/pectorals/band-bench-press.gif */
+  if (v === "alt" && ex.id === "a1" && /manguera/i.test((ex.alt && ex.alt.n) || "")) {
+    return CLIPS_CDN + "pectorals/band-bench-press.gif";
+  }
   let key = ex.id;
   if (v === "alt" && ex.alt) key = ex.id + "~alt";
   else if (opt && CLIPS[ex.id + "~" + opt]) key = ex.id + "~" + opt;

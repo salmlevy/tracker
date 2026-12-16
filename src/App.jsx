@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { parseNota, applyParsedProtocol, hydrateTroteFromNotas, formatPlanLines, planIsEmpty } from "./parseNota.js";
 import { HOMBRO_KEY, HOMBRO_DIAS, DOLOR_MAX, registrar, semanaRehab, bumpRehab, rehabCatalog, curvaDolor } from "./hombro.js";
 import { MODO_INFO, isModo, capSets } from "./modo.js";
-import { RUTINA_ID, conDolorEnFondos, diaUnico, minutosDe, planArranque } from "./rutina.js";
+import { ALT_A1_MANGUERAS, RUTINA_ID, conDolorEnFondos, diaUnico, minutosDe, planArranque } from "./rutina.js";
 import { OPCION_NORMAL, OPCION_SI, PREGUNTA_EMPUJE, aplicarEmpuje } from "./esfuerzo.js";
 import { agregarExtra, extrasDelDia, logsDeCierre, quitarExtra, siguienteExtra } from "./extras.js";
 import { aplicarPausa, estadoPausa, histParaProgresion, marcaPausa } from "./pausa.js";
@@ -315,9 +315,12 @@ function logsEnPrincipal(logs) {
   Object.keys(next).forEach((id) => {
     const l = next[id];
     if (!l || typeof l !== "object" || Array.isArray(l) || id === "_extras") return;
-    if ((l.v && l.v !== "main") || l.opt) {
+    const banda = id === "a1" && l.banda === true;
+    if ((l.v && l.v !== "main") || l.opt || banda) {
       const fijo = { ...l, v: "main" };
       delete fijo.opt;
+      if (banda) fijo.banda = true;
+      else delete fijo.banda;
       next[id] = fijo;
     }
   });
@@ -2014,6 +2017,7 @@ const Home = ({ hombroReg, hist, gyms, gymId, propuesta, avisoGym, onElegirGym, 
 /* ============ TARJETA DE EJERCICIO ============ */
 const ExCard = ({ ex, dayId, hist, mode, open, onToggle, onCollapse, log, setLog, viewU, setUnit, gym, gyms, catalogo, ret, planExtra, fb, onCambio, onCambioDismiss, onCambioText, dolorInicio, sinEquipo, onQuitar, planUnico, onMarcarDolor }) => {
   const v = planUnico ? "main" : (log.v || "main");
+  const banda = !!(planUnico && ex.id === "a1" && ex.alt && log.banda);
   const recMaq = maquinaDeGym(gym, ex.id);
   const maqGuardada = recMaq.confirmada ? recMaq.nombre : "";
   const histUso = useMemo(() => {
@@ -2030,7 +2034,7 @@ const ExCard = ({ ex, dayId, hist, mode, open, onToggle, onCollapse, log, setLog
   }, [hist, maqGuardada, ex.id]);
   const shown = viewEx(ex, v);
   const pasoUi = (ex.pasos || []).find((p) => p.id === (v || "main"));
-  const name = (pasoUi && pasoUi.n) || (v === "alt" && ex.alt ? ex.alt.n : ex.n);
+  const name = banda ? ex.alt.n : ((pasoUi && pasoUi.n) || (v === "alt" && ex.alt ? ex.alt.n : ex.n));
   const maqMostrada = String(log.maquina != null ? log.maquina : (recMaq.nombre || "")).trim();
   const subMaq = lineaMaquina(maqMostrada);
   const otroGym = !!(gym && gym.id !== HABITUAL_ID);
@@ -2162,7 +2166,7 @@ const ExCard = ({ ex, dayId, hist, mode, open, onToggle, onCollapse, log, setLog
   const paso = esNavy(gym) ? desdeKg(saltoKg(ex.id), ex.u === "kg" ? "kg" : "lb") : pasoNativo(gym, shown);
   const hdrBtn = { width: 40, height: 40, flexShrink: 0, padding: 0, boxSizing: "border-box" };
   const mediaMaq = maqMostrada ? mediaMaquina(maqMostrada, ex) : null;
-  const gifV = mediaMaq && mediaMaq.gif ? mediaMaq.v : (v || "main");
+  const gifV = banda ? "alt" : (mediaMaq && mediaMaq.gif ? mediaMaq.v : (v || "main"));
   const gifSrc = GIF_MINI ? previewSrc(ex, gifV, gifV === "alt" ? null : opt, maqMostrada) : null;
   const refHref = v === "alt" ? "" : referenciaHref(ex.ref);
   const ytDeFicha = v === "alt" && ex.alt && ex.alt.yt ? ex.alt.yt : ex.yt;
@@ -2202,7 +2206,10 @@ const ExCard = ({ ex, dayId, hist, mode, open, onToggle, onCollapse, log, setLog
             <button type="button" data-quitar-extra aria-label="Quitar ejercicio extra" onClick={(e) => { e.stopPropagation(); onQuitar(); }} className="rounded-lg font-bold" style={{ width: 44, height: 44, flexShrink: 0, fontSize: 22, lineHeight: "40px", color: C.mut, background: "transparent", border: `1px solid ${C.line}` }}>×</button>
           )}
         </div>
-        {!sinEquipo && subMaq ? <div data-maquina-linea style={{ fontSize: 13, fontWeight: 600, color: C.mut, lineHeight: "18px", marginTop: 2 }}>{subMaq}</div> : null}
+        {!sinEquipo && subMaq && !banda ? <div data-maquina-linea style={{ fontSize: 13, fontWeight: 600, color: C.mut, lineHeight: "18px", marginTop: 2 }}>{subMaq}</div> : null}
+        {planUnico && ex.id === "a1" && ex.alt ? (
+          <button type="button" data-a1-alterno onClick={(e) => { e.stopPropagation(); setLog(sellar({ ...log, v: "main", banda: !banda })); }} style={{ display: "block", width: "fit-content", marginTop: 2, minHeight: 32, padding: 0, background: "transparent", color: C.acc, fontSize: 13, fontWeight: 700 }}>{banda ? "Volver al chest press" : "En banca con mangueras"}</button>
+        ) : null}
         {compMaq ? <div style={{ fontSize: 13, color: C.mut }}>{compMaq}</div> : null}
         {ex.elegir && ex.opts ? (
           <div data-alternativa className="flex gap-2" role="radiogroup" aria-label="Alternativa" style={{ marginTop: 8 }}>
@@ -2236,7 +2243,7 @@ const ExCard = ({ ex, dayId, hist, mode, open, onToggle, onCollapse, log, setLog
             <div data-tips className="flex flex-col gap-2" style={{ padding: "2px 0 6px" }}>
               <div className="flex items-start" style={{ gap: 8 }}>
                 <div className="flex flex-col" style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                  {cuesFor(ex, v, opt).map((c, i) => (
+                  {cuesFor(ex, banda ? "alt" : v, opt).map((c, i) => (
                     <div key={i} className="flex items-start gap-2">
                       <span style={{ color: C.dim, fontSize: 12, lineHeight: "18px" }}>•</span>
                       <span style={{ fontSize: 13, color: C.mut }}>{c}</span>
@@ -2346,11 +2353,12 @@ function buildExport(hist, trote, gyms) {
       const l = s.logs && s.logs[e.id] ? norm(s.logs[e.id]) : null;
       const sets = l ? l.sets.filter((x) => x && x.done) : [];
       if (!sets.length) return;
-      const isAlt = l.v === "alt" && e.alt;
+      const enMangueras = e.id === "a1" && l.banda === true;
+      const isAlt = !enMangueras && l.v === "alt" && e.alt;
       ejercicios.push({
         id: e.id,
-        nombre: isAlt ? e.alt.n : e.n,
-        variante: isAlt ? "si" : "no",
+        nombre: enMangueras ? ALT_A1_MANGUERAS.n : (isAlt ? e.alt.n : e.n),
+        variante: enMangueras || isAlt ? "si" : "no",
         unidad_peso: e.u === "kg" ? "kg" : "lbs",
         el_peso_es: loadMeta(e),
         series: sets.map((x, i) => {

@@ -32,6 +32,8 @@ export const CAMBIOS = [
   { id: "sesion_pintura", ex: "", fecha: "2026-10-24", cuando: "sesion", nombre: "La sesión ya no se pone negra al bajar" },
   { id: "maquina_por_gym", ex: "", fecha: "2026-11-07", cuando: "gym", nombre: "La máquina de cada ejercicio, según el gym" },
   { id: "navy_a1_poleas", ex: "a1", fecha: "2026-11-07", cuando: "ejercicio", nombre: "En Navy: chest press en poleas", gymNombre: "Navy", gymId: "gym-technogym" },
+  { id: "a1_alterno_mangueras", ex: "a1", fecha: "2026-12-16", cuando: "ejercicio", nombre: "Chest press en banca con mangueras" },
+  { id: "gifs_rotacion_hombro", ex: "wRotE", fecha: "2026-12-16", cuando: "ejercicio", nombre: "Gifs de rotación de hombro" },
   { id: "cierre_running", ex: "", fecha: "2026-10-28", cuando: "running", nombre: "Estiramiento final al cerrar Running" },
   { id: "cierre_uno", ex: "", fecha: "2026-10-28", cuando: "running", nombre: "Estiramiento uno por uno con animación" },
   { id: "cierre_fase", ex: "", fecha: "2026-10-28", cuando: "running", nombre: "Primero la carrera, después el estiramiento" },
@@ -57,12 +59,15 @@ export function pendingCambios(feedback, { ex, cuando } = {}) {
 }
 
 export function cambioForEx(feedback, exId, gym) {
-  const c = pendingCambios(feedback, { ex: exId, cuando: "ejercicio" })[0] || null;
-  if (!c || !c.gymNombre) return c;
-  if (gym === undefined) return c;
-  if (!gym) return null;
-  if (gym.nombre === c.gymNombre) return c;
-  if (c.gymId && gym.id === c.gymId) return c;
+  const list = pendingCambios(feedback, { ex: exId, cuando: "ejercicio" });
+  for (let i = 0; i < list.length; i++) {
+    const c = list[i];
+    if (!c.gymNombre) return c;
+    if (gym === undefined) return c;
+    if (!gym) continue;
+    if (gym.nombre === c.gymNombre) return c;
+    if (c.gymId && gym.id === c.gymId) return c;
+  }
   return null;
 }
 
