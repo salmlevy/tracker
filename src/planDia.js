@@ -6,7 +6,7 @@ import { ORDER } from "./dias.js";
 import { sinCopias } from "./firmaLogs.js";
 import { HABITUAL_ID, TECHNOGYM_ID, gymAtribuido } from "./gyms.js";
 import { aKg } from "./equipo.js";
-import { dateKey, daysBetween, sessionHasWork } from "./regreso.js";
+import { dateKey, daysBetween, doneSetsOf, sessionHasWork } from "./regreso.js";
 import { esSinGym } from "./sinGym.js";
 
 export function historialReal(hist) {
@@ -17,6 +17,31 @@ export function historialReal(hist) {
 export function ultimaSesion(hist, dayId) {
   const list = historialReal(hist).filter((s) => !dayId || s.day === dayId);
   return list.length ? list[list.length - 1] : null;
+}
+
+/* Día civil de la última vez que ese ejercicio quedó hecho, en ese día. */
+export function fechaUltimoHecho(hist, dayId, exId, v, timeZone) {
+  const want = v === "alt" ? "alt" : (v || "main");
+  const rows = historialReal(hist);
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const s = rows[i];
+    if (dayId && s.day !== dayId) continue;
+    const l = s.logs && s.logs[exId];
+    if (!l || Array.isArray(l)) continue;
+    const lv = l.v === "alt" ? "alt" : (l.v || "main");
+    if (lv !== want) continue;
+    if (!doneSetsOf(s, exId, want).length) continue;
+    const dia = dateKey(s.date, timeZone);
+    if (dia) return dia;
+  }
+  return "";
+}
+
+export function diasDesdeEjercicio(hist, dayId, exId, v, hoy, timeZone) {
+  const fecha = fechaUltimoHecho(hist, dayId, exId, v, timeZone);
+  const hasta = dateKey(hoy, timeZone);
+  if (!fecha || !hasta) return null;
+  return daysBetween(fecha, hasta, timeZone);
 }
 
 /* A → B → C, según la última sesión hecha. Sin historial, empieza en A. */

@@ -50,7 +50,8 @@ for (const id of ["A", "B", "C"]) {
     const src = previewSrc(e, "main");
     const alt = previewSrc(e, "alt");
     if (e.id === "a12r") {
-      assert.equal(src, null, "el face pull no usa un gif de otro gesto");
+      assert.ok(src && src.includes("cable-standing-rear-delt-row-with-rope"), "face pull sin su gif");
+      assert.equal((src || "").includes("cable-rear-delt-row-with-rope.gif"), false);
       assert.ok(e.yt, "face pull sin video");
     } else {
       assert.ok(src && /\.gif/.test(src), e.id + " sin gif de calentamiento");

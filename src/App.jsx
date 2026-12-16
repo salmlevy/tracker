@@ -5,8 +5,9 @@ import { HOMBRO_KEY, HOMBRO_DIAS, DOLOR_MAX, registrar, semanaRehab, bumpRehab, 
 import { MODO_INFO, isModo, capSets } from "./modo.js";
 import { ALT_A1_MANGUERAS, RUTINA_ID, conDolorEnFondos, diaUnico, minutosDe, planArranque } from "./rutina.js";
 import { OPCION_NORMAL, OPCION_SI, PREGUNTA_EMPUJE, aplicarEmpuje } from "./esfuerzo.js";
+import { anexarSesion } from "./guardar.js";
 import { agregarExtra, extrasDelDia, logsDeCierre, quitarExtra, siguienteExtra } from "./extras.js";
-import { aplicarPausa, estadoPausa, histParaProgresion, marcaPausa } from "./pausa.js";
+import { aplicarPausa, estadoPausa, frenoPorHueco, histParaProgresion, marcaPausa } from "./pausa.js";
 import { ajustarAlStack, anotarPeso, aplicarPausaEnStack, desdeKg, esNavy, pesoDeTrabajo, planEnStack, saltoKg, verPeso } from "./equipo.js";
 import { activeType, afterCompleteOpenIds, altPrevSets, applyVuelta, cuesFor, firstPendingExId, fmtClock, isKeyboardChromeOpen, keyboardInsetPx, lastOptFor, nextSessionExId, noteFixedBox, optLabel, padPlan, referenciaHref, resolveOpt, sessionExIds, shouldDockNote, stopVuelta, viewEx, vueltaHeldSec, youtubeHref } from "./exTools.js";
 import { DAYS, ORDER } from "./dias.js";
@@ -28,10 +29,9 @@ const hoyLocal = () => dateKey(new Date(), deviceTimeZone()) || new Date().toISO
 import { HINT_DICTADO, adjuntoEventProps, aplicarDictado, dictadoErrorText, esDictadoNativo, filesFromClipboard, modoDictado, prepareUpload, runExtra, runFacts, runHasMark, runTypeWord, signAdjunto, transcripcion, uploadAdjunto, uploadErrorText } from "./adjuntos.js";
 import { GYM_KEY, GYM_SEL_KEY, HABITUAL_ID, TECHNOGYM_ID, aUnidad, armarSugerencia, asegurarGyms, claveVariante, crearGym, esCargaAxial, etiquetaGym, gymDeSerie, gymDeSesion, incrementoDefault, leerUbicacion, marcaDeTexto, normalizarGym, pasoNativo, permisoUbicacion, proponerGym, sellarSesion, tieneHistorialEjercicio, usarHistorialPropio } from "./gyms.js";
 import { lastTwoGym, pesoLeido, sesionTocaGym, textoSesionPasada } from "./historial.js";
-import { diaQueToca, historialReal, serieDudosa, ultimaSesion } from "./planDia.js";
+import { diaQueToca, diasDesdeEjercicio, historialReal, serieDudosa, ultimaSesion } from "./planDia.js";
 import { pasoSiguiente, textoSiguiente } from "./progresion.js";
 import { enNavy } from "./b5.js";
-import { firmaLogs } from "./firmaLogs.js";
 import { MAQ_KEY, claveMaquina, lineaComparacion, lineaMaquina, maquinaDeGym, maquinaEnNota, maquinasDeSesion, mediaMaquina, musculoDe, registrarMaquina } from "./sustitutos.js";
 /* Variante para comparar con la tarjeta sin miniatura. Esta rama la muestra; la otra no. */
 const GIF_MINI = true;
@@ -292,7 +292,13 @@ function resolverPlan(hist, dayId, ex, v, mode, gym, gyms, ret, extra) {
     const built = retPlanFor(fuente, ex, v, ret);
     if (built) return { sets: ajustarAlStack(built.sets, ex, gym), sugerencia: null, propio: true, hist: hist || [], retBuilt: built };
   }
-  let sets = planFor(fuente, dayId, ex, v, mode, gymId, gyms, gym);
+  const diasEj = !legado && !(ex && ex.warm) ? diasDesdeEjercicio(fuente, dayId, ex.id, v, info.hoy, info.timeZone) : null;
+  const freno = frenoPorHueco(diasEj);
+  let sets = planFor(fuente, dayId, ex, v, freno ? "hold" : mode, gymId, gyms, gym);
+  if (freno && freno.pct < 0.999 && !(info.pausa && info.pausa.activo)) {
+    const enHueco = aplicarPausaEnStack(sets, shown, gym, freno.pct);
+    sets = enHueco || ajustarAlStack(aplicarPausa(sets, ex, freno.pct), ex, gym);
+  }
   if (!legado && info.pausa && info.pausa.activo && !(ex && ex.warm)) {
     const enKg = aplicarPausaEnStack(sets, shown, gym, info.pausa.pct);
     sets = enKg || ajustarAlStack(aplicarPausa(sets, ex, info.pausa.pct), ex, gym);
@@ -334,6 +340,7 @@ function planInfo(energy, pausa, hist, dayId, day, empujeAhora) {
     empuje: !legado && empujeAhora === true,
     serieExtraId: !legado && day ? (((day.ex || []).find((e) => e && !e.warm) || {}).id || "") : "",
     timeZone: deviceTimeZone(),
+    hoy: dateKey(new Date(), deviceTimeZone()),
   };
 }
 const PausaAviso = ({ pausa }) => {
@@ -3002,17 +3009,14 @@ const Done = (props) => {
     guardando.current = true;
     setStatus("saving");
     const sesion = buildSession(empujeValor);
-    const firma = firmaLogs(sesion.logs);
-    const repetida = !!(firma && hist.some((s) => s && s.day === sesion.day && firmaLogs(s.logs) === firma));
-    if (repetida) {
+    const guardado = anexarSesion(hist, sesion);
+    if (guardado.duplicada) {
       if (onCerrar) onCerrar();
-      const dia = String(sesion.date || "").slice(0, 10);
-      const recien = hist.some((s) => s && s.day === sesion.day && String(s.date || "").slice(0, 10) === dia && firmaLogs(s.logs) === firma);
-      setStatus(recien ? "ok" : "copia");
+      setStatus(guardado.recien ? "ok" : "copia");
       return;
     }
     if (onMaquinas) onMaquinas(sesion.logs);
-    const h2 = [...hist, sesion];
+    const h2 = guardado.hist;
     const ok = await stSet(HKEY, h2);
     if (ok) savedRef.current = { date: h2[h2.length - 1].date, hist: h2 };
     try { if (window.pushSesion) window.pushSesion(sesion, { ...DAYS, [dayId]: day }); } catch (e) {}

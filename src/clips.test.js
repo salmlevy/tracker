@@ -12,7 +12,7 @@ function propio(texto) {
   return (texto || []).join("\n");
 }
 
-const SIN_GIF = new Set(["h2", "h5", "a12r"]);
+const SIN_GIF = new Set(["h2", "h5"]);
 const SIN_GIF_ALT = new Set();
 
 function checkEx(ex) {
@@ -79,7 +79,8 @@ assert.equal(CLIPS.h2, undefined);
 assert.equal(CLIPS.h4, "/previews/h4.gif");
 assert.equal(CLIPS["h4~alt"], "/previews/h4-alt.gif");
 assert.equal(CLIPS.h5, undefined);
-assert.equal(CLIPS.a12r, undefined);
+assert.equal(CLIPS.a12r, "delts/cable-standing-rear-delt-row-with-rope.gif");
+assert.equal(String(CLIPS.a12r).includes("cable-rear-delt-row-with-rope.gif"), false);
 assert.equal(previewSrc({ id: "h4" }, "main"), "/previews/h4.gif");
 assert.equal(previewSrc({ id: "h4", alt: { n: "polea" } }, "alt"), "/previews/h4-alt.gif");
 assert.equal(previewSrc({ id: "h5" }, "main"), null);

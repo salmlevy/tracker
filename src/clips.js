@@ -127,9 +127,11 @@ export const CLIPS = {
   "a3r~alt": "delts/lever-military-press.gif",
   a5r: "delts/dumbbell-full-can-lateral-raise.gif",
   "a5r~alt": "delts/cable-one-arm-lateral-raise.gif",
-  /* Mismo face pull que h5. Sin el gif de polea alta.
+  /* Face pull: de pie, cuerda a la cara, codos altos. No es el clip de polea alta.
+     https://cdn.jsdelivr.net/gh/JahelCuadrado/ExerciseGymGifsDB@v1.1.0/delts/cable-standing-rear-delt-row-with-rope.gif
      Pájaro: las dos mancuernas, pecho en el banco inclinado.
      Polea cruzada: de pie, cables altos cruzados. */
+  a12r: "delts/cable-standing-rear-delt-row-with-rope.gif",
   "a12r~alt": "delts/band-standing-rear-delt-row.gif",
   "a12r~pajaro": "delts/dumbbell-incline-rear-lateral-raise.gif",
   "a12r~cruzada": "delts/cable-standing-cross-over-high-reverse-fly.gif",
