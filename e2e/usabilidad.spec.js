@@ -710,7 +710,8 @@ test("multigym: selector, sugerencia editable y gym cercano con confirmación", 
   const pesoP = prensa.locator("[data-set-input='peso']");
   if (await pesoP.count() === 0) await prensa.getByRole("button", { name: /ejercicio/ }).click();
   await expect(prensa.locator("[data-sugerencia]")).toHaveCount(0);
-  await expect(pesoP).toHaveValue("110");
+  /* 130 kg y 150 kg, las dos a 10 reps: la siguiente arranca en 150 y la pausa de 10 días la deja en 130. */
+  await expect(pesoP).toHaveValue("130");
   const axial = await page.locator("[data-ex-id]").evaluateAll((els) => els.map((el) => (el.textContent || "").toLowerCase()).join("\n"));
   const sinCorporal = axial.replaceAll("sentadilla sin peso", "");
   expect(/sentadilla|peso muerto|press militar|good morning/.test(sinCorporal)).toBe(false);
