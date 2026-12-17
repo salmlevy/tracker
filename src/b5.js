@@ -143,6 +143,13 @@ export function c8EnNavy(ex, gym) {
   };
 }
 
+/* 16 dic: en Navy no hay rueda. Body saw queda por defecto.
+   La opción Rueda sigue en la ficha y en el historial. */
+export function c14EnNavy(ex, gym) {
+  if (!ex || ex.id !== "c14" || !esNavy(gym)) return ex;
+  return { ...ex, optDefault: "saw" };
+}
+
 export function enNavy(ex, gym) {
-  return c8EnNavy(c12EnNavy(pullEnNavy(ex, gym), gym), gym);
+  return c14EnNavy(c8EnNavy(c12EnNavy(pullEnNavy(ex, gym), gym), gym), gym);
 }

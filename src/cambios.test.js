@@ -4,8 +4,8 @@ import {
   pendingCambios, recordFeedback, saveCambioTexto,
 } from "./cambios.js";
 
-assert.equal(CAMBIOS.filter((c) => c.cuando === "ejercicio").length, 10);
-assert.deepEqual(CAMBIOS.map((c) => c.ex).filter(Boolean).sort(), ["a1", "a1", "a6", "b10r", "c11", "c4", "c9", "h1", "h3", "wRotE"]);
+assert.equal(CAMBIOS.filter((c) => c.cuando === "ejercicio").length, 11);
+assert.deepEqual(CAMBIOS.map((c) => c.ex).filter(Boolean).sort(), ["a1", "a1", "a6", "b10r", "c11", "c14", "c4", "c9", "h1", "h3", "wRotE"]);
 assert.equal(cambioForEx({}, "a1").id, "navy_a1_poleas");
 assert.equal(cambioForEx({}, "a1").nombre, "En Navy: chest press en poleas");
 assert.equal(cambioForEx({}, "a1", { id: "habitual", nombre: "EW" }).id, "a1_alterno_mangueras");
@@ -19,7 +19,11 @@ assert.equal(cambioForEx({}, "a6").nombre, "Press inclinado: peso total con barr
 
 assert.equal(cambioForEx({}, "c4").id, "c4_gif_maquina");
 assert.equal(cambioForEx({}, "c1"), null);
-assert.equal(cambiosDeSesion({}).length, 13);
+assert.equal(cambiosDeSesion({}).length, 19);
+assert.equal(cambioForEx({}, "c14", { id: "gym-technogym", nombre: "Navy" }).id, "c14_body_saw_navy");
+assert.equal(cambioForEx({}, "c14", { id: "habitual", nombre: "EW" }), null);
+assert.equal(CAMBIOS.find((c) => c.id === "meterle_mas_al_final").nombre, "Meterle más al final, con extras");
+assert.equal(CAMBIOS.find((c) => c.id === "espacio_mueve_cursor").cuando, "sesion");
 assert.equal(CAMBIOS.find((c) => c.id === "h1_por_lado_polea").nombre, "Rotación externa: reps por lado, gif y polea");
 assert.equal(CAMBIOS.find((c) => c.id === "h3_gif_video").nombre, "Escapción: gif y video del ejercicio");
 assert.equal(CAMBIOS.find((c) => c.id === "b10r_pullup_neutro").nombre, "Pull-up asistido con agarre neutro");

@@ -27,7 +27,7 @@ export function pesoLeido(exId, v, sesion, w, gyms) {
   return n;
 }
 
-function paqueteSets(sesion, exId, v, gymId, gyms) {
+function paqueteSets(sesion, exId, v, gymId, gyms, conMarca) {
   if (!sesion || !sesion.logs) return null;
   const l = comoLog(sesion.logs[exId]);
   if (!l) return null;
@@ -39,11 +39,33 @@ function paqueteSets(sesion, exId, v, gymId, gyms) {
     const clase = claseSet(s, sesion, gymId, gyms);
     if (clase === "no") return;
     if (serieDudosa(sesion, exId, s, i)) return;
-    rows.push([pesoLeido(exId, l.v, sesion, s.w, gyms), Number(s.r) || 0]);
+    const fila = [pesoLeido(exId, l.v, sesion, s.w, gyms), Number(s.r) || 0];
+    if (conMarca) fila.push(s.f === false ? 1 : 0);
+    rows.push(fila);
     if (clase === "estricto") nivel = "estricto";
   });
   if (!rows.length) return null;
   return { rows, nivel };
+}
+
+/* Última sesión de ese ejercicio, con 1 en la tercera columna si la serie
+   fue fallo (f === false). No toca el historial guardado. */
+export function ultimaDetalle(hist, dayId, ex, v, gymId, gyms) {
+  const rows = historialReal(hist);
+  const id = ex && ex.id;
+  let respaldo = null;
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const s = rows[i];
+    if (!s || s.day !== dayId) continue;
+    const pack = paqueteSets(s, id, v, gymId, gyms, true);
+    if (!pack) continue;
+    if (pack.nivel === "respaldo") {
+      if (!respaldo) respaldo = pack.rows;
+      continue;
+    }
+    return pack.rows;
+  }
+  return respaldo;
 }
 
 /* Series hechas de ese ejercicio, variante y gym. Null si no hay. */

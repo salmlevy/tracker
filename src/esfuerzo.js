@@ -1,5 +1,6 @@
-/* La pregunta se hace al empezar. Si dice que sí, SOLO esta sesión
-   sube un poco. La siguiente vuelve al plan. No reescribe lo ya hecho. */
+/* aplicarEmpuje sube una sesión si alguien lo llama a propósito.
+   La pregunta “¿Hoy quieres meterle más?” va al final y no usa esto:
+   el sí propone extras y el volumen de la rutina no cambia. */
 
 import { sessionHasWork } from "./regreso.js";
 import { esSinGym } from "./sinGym.js";

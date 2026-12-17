@@ -814,7 +814,8 @@ test("día C en Navy: la sesión pasada es la de ese gym, no la de EW", async ({
   await expect(pasada).not.toContainText("249.5");
   await expect(c1.locator("[data-sugerencia]")).toHaveCount(0);
   const peso = c1.locator("[data-set-input='peso']");
-  await expect(peso).toHaveValue("130");
+  /* Subió el peso y las series pesadas igualaron las reps de las ligeras: la siguiente arranca en el máximo. */
+  await expect(peso).toHaveValue("190");
   expect(Number(await peso.inputValue()) % 10).toBe(0);
   expect(Number(await peso.inputValue())).toBeLessThanOrEqual(190);
   await expect(c1.locator("[data-etiqueta]")).toContainText("2 piernas");
@@ -955,6 +956,9 @@ test("legs: par, rueda o body saw, y los gif nuevos", async ({ page }) => {
   await expect(curl).toHaveAttribute("src", /lever-lying-leg-curl\.gif/);
   const rueda = page.locator("[data-ex-id='c14']");
   await rueda.scrollIntoViewIfNeeded();
+  await expect(rueda.locator("[data-gif-mini] img")).toHaveAttribute("src", /roller-body-saw\.gif/);
+  await expect(rueda.getByRole("radio", { name: "Rueda" })).toBeVisible();
+  await rueda.getByRole("radio", { name: "Rueda" }).click();
   await expect(rueda.locator("[data-gif-mini] img")).toHaveAttribute("src", /wheel-rollerout\.gif/);
   await rueda.getByRole("radio", { name: "Body saw" }).click();
   await expect(rueda.locator("[data-gif-mini] img")).toHaveAttribute("src", /roller-body-saw\.gif/);
@@ -1302,7 +1306,9 @@ test("la pregunta de esfuerzo cabe al cerrar, en el iPhone", async ({ page }, in
   if (info.project.name === "iphone-se-dark-webkit") await grupo.screenshot({ path: "/opt/cursor/artifacts/esfuerzo-se-oscuro.png" });
   await grupo.getByRole("radio", { name: "Sí" }).click();
   await expect(page.locator(".sess-head")).toBeVisible();
-  await expect(page.locator("[data-esfuerzo-ask]")).toHaveCount(0);
+  await expect(grupo).toBeVisible();
+  await expect(page.locator("[data-esfuerzo-extras]")).toBeVisible();
+  await expect(page.locator("[data-extra='1']")).toHaveCount(0);
   await expect(page.locator("[data-ex-id='b1']")).toBeVisible();
   await page.getByRole("button", { name: "Terminar sesión" }).click();
   await expect(page.locator("[data-esfuerzo-ask]")).toHaveCount(0);

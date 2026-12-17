@@ -45,6 +45,21 @@ export function quitarExtra(presentes, id) {
   return (presentes || []).filter((x) => x !== id);
 }
 
+/* Cuántos extras de ese día, en el orden del catálogo. 0 los quita todos. */
+export function elegirCuantos(dayId, n) {
+  const ids = EXTRAS_IDS[dayId] || [];
+  const cupo = Math.max(0, Math.min(ids.length, Math.floor(Number(n) || 0)));
+  return ids.slice(0, cupo);
+}
+
+/* Suma uno concreto, si es extra de ese día y todavía no está. */
+export function ponerExtra(presentes, dayId, id) {
+  const lista = Array.isArray(presentes) ? presentes.slice() : [];
+  const validos = EXTRAS_IDS[dayId] || [];
+  if (!id || validos.indexOf(id) < 0 || lista.indexOf(id) >= 0) return lista;
+  return lista.concat(id);
+}
+
 /* Un log del extra solo se queda si marcó al menos una serie.
    «Hoy normal» no arrastra esos ejercicios. */
 export function logsDeCierre(logs, dayId, conExtra) {
