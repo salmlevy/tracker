@@ -79,7 +79,8 @@ test("al empezar, sí sube solo esta sesión y no agrega otro ejercicio", async 
   await expect(ask).toBeVisible();
   await expect(ask).toContainText("meterle más");
   await ask.getByRole("radio", { name: "Sí" }).click();
-  await expect(ask).toHaveCount(0);
+  await expect(ask).toBeVisible();
+  await expect(page.locator("[data-esfuerzo-extras]")).toBeVisible();
   await expect(page.locator("[data-ex-id='a1']")).toBeVisible();
   await expect(page.locator("[data-extra='1']")).toHaveCount(0);
   if (info.project.name === "iphone-14-light-chromium") await page.screenshot({ path: "/opt/cursor/artifacts/meterle-mas-claro.png" });

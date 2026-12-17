@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {
   activeType, afterCompleteOpenIds, altPrevSets, applyVuelta, firstPendingExId, fmtClock, isKeyboardChromeOpen, stopVuelta,
-  keyboardInsetPx, lastOptFor, nextSessionExId, noteDockGap, noteFixedBox, noteNearScroll, noteScrollDelta, shouldDockNote,
+  keyboardInsetPx, lastOptFor, nextSessionExId, notaEspacioMueveCursor, noteDockGap, noteFixedBox, noteNearScroll, noteScrollDelta, shouldDockNote,
   optLabel, padPlan, referenciaHref, resolveOpt, sessionExIds, TAB_BAR_H, viewEx, viewportKeyboardPx, vueltaHeldSec, youtubeHref,
 } from "./exTools.js";
 
@@ -123,6 +123,17 @@ function checkSessionAdvance() {
   assert.equal(nextSessionExId(sessionExIds(legs), "c4"), "c11");
   assert.equal(nextSessionExId(sessionExIds(legs), "c10"), null);
   const legIds = sessionExIds(legs);
+  const hizo = new Set(["c1", "c2", "c11"]);
+  assert.equal(nextSessionExId(legIds, "c4", (id) => !hizo.has(id)), "c5", "después del salto abre el que no empezó");
+  assert.equal(nextSessionExId(legIds, "c4"), "c11", "sin predicado sigue el orden");
+  const faltaSoloC2 = new Set(legIds.filter((id) => id !== "c2"));
+  assert.equal(nextSessionExId(legIds, "c10", (id) => !faltaSoloC2.has(id)), "c2", "si el pendiente quedó atrás, vuelve a ese");
+  assert.equal(nextSessionExId(legIds, "c10", () => false), null);
+  assert.deepEqual(afterCompleteOpenIds({}, "c4", legIds, (id) => !hizo.has(id)), { c5: true });
+  assert.equal(notaEspacioMueveCursor("insertText", " "), true);
+  assert.equal(notaEspacioMueveCursor("insertText", "\u00a0"), true);
+  assert.equal(notaEspacioMueveCursor("insertText", "a"), false);
+  assert.equal(notaEspacioMueveCursor("insertLineBreak", " "), false);
   assert.equal(firstPendingExId(legIds, (id) => id === "c1"), "c2");
   assert.equal(firstPendingExId(legIds, () => false), "c1");
   assert.equal(firstPendingExId(legIds, () => true), "c10", "all done: reopen the last");

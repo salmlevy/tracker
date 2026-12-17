@@ -55,16 +55,35 @@ export function sessionExIds(day) {
   return out;
 }
 
-export function nextSessionExId(ids, currentId) {
+/* Sin predicado, el siguiente en la lista. Con sinEmpezar, el próximo que
+   todavía no tiene ninguna serie hecha, aunque haya que saltar uno ya hecho
+   o volver al principio. */
+export function nextSessionExId(ids, currentId, sinEmpezar) {
   const list = ids || [];
   const i = list.indexOf(currentId);
-  if (i < 0 || i >= list.length - 1) return null;
-  return list[i + 1];
+  if (i < 0) return null;
+  if (typeof sinEmpezar !== "function") {
+    if (i >= list.length - 1) return null;
+    return list[i + 1];
+  }
+  for (let k = i + 1; k < list.length; k++) {
+    if (sinEmpezar(list[k])) return list[k];
+  }
+  for (let k = 0; k < i; k++) {
+    if (sinEmpezar(list[k])) return list[k];
+  }
+  return null;
 }
 
-export function afterCompleteOpenIds(_openIds, currentId, sessionIds) {
-  const nxt = nextSessionExId(sessionIds, currentId);
+export function afterCompleteOpenIds(_openIds, currentId, sessionIds, sinEmpezar) {
+  const nxt = nextSessionExId(sessionIds, currentId, sinEmpezar);
   return nxt ? { [nxt]: true } : {};
+}
+
+/* Mantener espacio en la nota mueve el cursor, como en iOS.
+   Un espacio no debe reacomodar el campo ni cancelar esa tecla. */
+export function notaEspacioMueveCursor(inputType, data) {
+  return inputType === "insertText" && (data === " " || data === "\u00a0");
 }
 
 /* First exercise that is not finished. If all are done, the last one. */

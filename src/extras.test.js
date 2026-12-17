@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { DAYS } from "./dias.js";
 import { previewSrc } from "./clips.js";
 import { diaUnico, tieneCargaAxial } from "./rutina.js";
-import { EXTRAS_IDS, agregarExtra, extraCargaAxial, extrasDelDia, logsDeCierre, quitarExtra, siguienteExtra } from "./extras.js";
+import { EXTRAS_IDS, agregarExtra, elegirCuantos, extraCargaAxial, extrasDelDia, logsDeCierre, ponerExtra, quitarExtra, siguienteExtra } from "./extras.js";
 
 for (const id of ["A", "B", "C"]) {
   const day = diaUnico(id);
@@ -59,5 +59,14 @@ assert.deepEqual(quitarExtra(["a7"], "a1"), ["a7"], "un ejercicio base no sale d
 const antes = ["a4"];
 assert.notEqual(agregarExtra(antes, "A"), antes);
 assert.deepEqual(antes, ["a4"], "no muta la lista");
+
+assert.deepEqual(elegirCuantos("C", 0), []);
+assert.deepEqual(elegirCuantos("C", 1), ["c6"]);
+assert.deepEqual(elegirCuantos("C", 2), ["c6", "c10"]);
+assert.deepEqual(elegirCuantos("C", 9), ["c6", "c10"]);
+assert.deepEqual(ponerExtra([], "C", "c10"), ["c10"]);
+assert.deepEqual(ponerExtra(["c10"], "C", "c10"), ["c10"]);
+assert.deepEqual(ponerExtra(["c6"], "C", "c1"), ["c6"], "un ejercicio de la rutina no entra como extra");
+assert.deepEqual(quitarExtra(elegirCuantos("A", 2), "a4"), ["a7"]);
 
 console.log("extras ok", ["A", "B", "C"].map((id) => id + ":" + extrasDelDia(id).map((e) => e.n).join("+")).join(" · "));

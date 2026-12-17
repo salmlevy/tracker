@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { HABITUAL_ID, TECHNOGYM_ID, asegurarGyms, usarHistorialPropio } from "./gyms.js";
-import { lastTwoGym, pesoEnVista, sesionTocaGym, textoSesionPasada, varianteDeUltima } from "./historial.js";
+import { lastTwoGym, pesoEnVista, sesionTocaGym, textoSesionPasada, ultimaDetalle, varianteDeUltima } from "./historial.js";
 
 const nota = "Estoy usando otra máquina de technogym todos los ejercicios están en kilos ";
 const hecho = (w, r) => ({ w, r, done: true, f: true });
@@ -121,5 +121,15 @@ assert.notEqual(pesoEnVista(44.1, "lb", "kg"), 40);
 
 const nov16 = { date: "2026-11-16", day: "C", gymId: TECHNOGYM_ID, logs: { c1: { v: "main", sets: [hecho(330.7, 12)] } } };
 assert.deepEqual(lastTwoGym([navy, nov16], "C", ex("c1"), "main", TECHNOGYM_ID, gyms)[0].map((s) => s[0]), [330.7]);
+
+const conFallo = {
+  date: "2026-12-16",
+  day: "C",
+  gymId: HABITUAL_ID,
+  logs: { c2: { v: "main", sets: [{ w: 40, r: 12, done: true, f: false }, { w: 45, r: 15, done: true, f: true }] } },
+};
+const antes = JSON.stringify(conFallo);
+assert.deepEqual(ultimaDetalle([conFallo], "C", ex("c2"), "main", HABITUAL_ID, gyms), [[40, 12, 1], [45, 15, 0]]);
+assert.equal(JSON.stringify(conFallo), antes, "el fallo no reescribe el historial");
 
 console.log("historial ok");
