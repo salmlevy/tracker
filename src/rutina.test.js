@@ -102,7 +102,7 @@ assert.equal(previewSrc(legs.ex.find((e) => e.id === "c14"), "main", "saw"), CLI
 assert.equal(previewSrc(legs.ex.find((e) => e.id === "c15"), "main"), CLIPS_CDN + "abs/side-bridge-v-2.gif");
 assert.equal(previewSrc(legs.ex.find((e) => e.id === "c16"), "main"), CLIPS_CDN + "abs/cable-kneeling-crunch.gif");
 assert.equal(previewSrc(legs.ex.find((e) => e.id === "c13"), "main"), CLIPS_CDN + "glutes/dumbbell-rear-lunge.gif");
-assert.equal(previewSrc(legs.ex.find((e) => e.id === "c2"), "main"), CLIPS_CDN + "hamstrings/lever-lying-leg-curl.gif");
+assert.equal(previewSrc(legs.ex.find((e) => e.id === "c2"), "main"), CLIPS_CDN + "hamstrings/lever-seated-leg-curl.gif");
 assert.equal(legs.ex.find((e) => e.id === "c12").arranqueKg, 12.5);
 assert.deepEqual(planArranque([[33.07, 7], [33.07, 7]], legs.ex.find((e) => e.id === "c12")).map((p) => Math.round(p[0] * 0.45359237 * 10) / 10), [12.5, 12.5]);
 assert.equal(planArranque([[20, 12], [20, 12]], legs.ex.find((e) => e.id === "c12")), null);
@@ -117,7 +117,8 @@ assert.equal(a1unico.alt.lbl, a1unico.lbl);
 assert.equal(a1unico.alt.factor, 1);
 assert.deepEqual(a1unico.rng, DAYS.A.ex.find((e) => e.id === "a1").rng);
 assert.equal(previewSrc(a1unico, "alt"), CLIPS_CDN + "pectorals/band-bench-press.gif");
-assert.ok(previewSrc(a1unico, "main", null, "poleas").includes("cable-seated-chest-press"));
+assert.ok(previewSrc(a1unico, "main", null, "poleas").includes("dumbbell-bench-press"));
+assert.equal(previewSrc(push.ex.find((e) => e.id === "a5"), "main"), CLIPS_CDN + "delts/lever-lateral-raise.gif");
 assert.equal(DAYS.A.ex.find((e) => e.id === "a1").alt.n, "Press Mancuernas Plano");
 assert.equal(push.ex.find((e) => e.id === "a6").alt.n, DAYS.A.ex.find((e) => e.id === "a6").alt.n);
 assert.equal(push.ex.find((e) => e.id === "a6").nSets, 3);

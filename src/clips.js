@@ -9,7 +9,10 @@ export const CLIPS = {
   "a3~alt": "delts/dumbbell-arnold-press.gif",
   a4: "delts/dumbbell-front-raise.gif",
   "a4~alt": "delts/cable-front-raise.gif",
-  a5: "delts/dumbbell-lateral-raise.gif",
+  /* 20 dic 2026, Navy: la foto es la máquina Technogym de elevación lateral
+     sentado (almohadillas en los brazos), no mancuernas. El peso en pantalla no cambia.
+     https://github.com/JahelCuadrado/ExerciseGymGifsDB/blob/v1.1.0/delts/lever-lateral-raise.gif */
+  a5: "delts/lever-lateral-raise.gif",
   "a5~alt": "delts/cable-one-arm-lateral-raise.gif",
   a6: "pectorals/barbell-incline-bench-press.gif",
   "a6~alt": "pectorals/lever-incline-chest-press.gif",
@@ -53,7 +56,9 @@ export const CLIPS = {
      ExerciseGymGifsDB v1.1.0, el repo solo organiza los GIF de sus autores. */
   c1: "glutes/lever-horizontal-one-leg-press.gif",
   "c1~alt": "glutes/sled-45-degrees-one-leg-press.gif",
-  c2: "hamstrings/lever-lying-leg-curl.gif",
+  /* 16 dic 2026: la foto de la máquina es curl femoral sentado, no tumbado.
+     https://github.com/JahelCuadrado/ExerciseGymGifsDB/blob/v1.1.0/hamstrings/lever-seated-leg-curl.gif */
+  c2: "hamstrings/lever-seated-leg-curl.gif",
   "c2~alt": "hamstrings/standing-single-leg-curl.gif",
   c3: "quads/lever-leg-extension.gif",
   "c3~alt": "quads/resistance-band-leg-extension.gif",
@@ -234,11 +239,13 @@ export function cierrePreviewEx(id) {
   return { id: key };
 }
 
-/* 12 nov 2026, Navy: a1 lo hace en polea, sentado, empujando al frente.
-   Mismo catálogo v1.1.0. No es el press de palanca ni el de banco tumbado.
-   https://github.com/JahelCuadrado/ExerciseGymGifsDB/blob/v1.1.0/pectorals/cable-seated-chest-press.gif */
+/* 20 dic 2026: a1 en Navy seguía mostrando el press de polea porque la máquina
+   está sembrada como «poleas». La nota pide el gif de press de pecho con
+   mancuernas en banca plana. El nombre de la máquina y los pesos no cambian.
+   El alterno de mangueras sigue en band-bench-press.
+   https://github.com/JahelCuadrado/ExerciseGymGifsDB/blob/v1.1.0/pectorals/dumbbell-bench-press.gif */
 export const CLIP_POLEA = {
-  a1: "pectorals/cable-seated-chest-press.gif",
+  a1: "pectorals/dumbbell-bench-press.gif",
 };
 
 export function esMaquinaPolea(nombre) {

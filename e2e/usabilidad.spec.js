@@ -678,7 +678,7 @@ test("multigym: selector, sugerencia editable y gym cercano con confirmación", 
   await card.getByRole("button", { name: "Técnica y notas" }).click();
   await expect(card.locator("[data-tips]")).toBeVisible();
   await expect(card.getByRole("link", { name: /YouTube/ })).toBeVisible();
-  await expect(card.locator("[data-tips] img")).toHaveAttribute("src", /cable-seated-chest-press/, { timeout: 8000 });
+  await expect(card.locator("[data-tips] img")).toHaveAttribute("src", /dumbbell-bench-press/, { timeout: 8000 });
   await expect(card.locator("[data-maquina]")).toHaveCount(0);
   const nota = card.locator("textarea.note-field");
   await expect(nota).toBeVisible();
@@ -952,7 +952,7 @@ test("legs: par, rueda o body saw, y los gif nuevos", async ({ page }) => {
   await expect(page.locator("[data-seccion='Par']")).toContainText("75 s");
   const curl = page.locator("[data-ex-id='c2'] [data-gif-mini] img");
   await curl.scrollIntoViewIfNeeded();
-  await expect(curl).toHaveAttribute("src", /lever-lying-leg-curl\.gif/);
+  await expect(curl).toHaveAttribute("src", /lever-seated-leg-curl\.gif/);
   const rueda = page.locator("[data-ex-id='c14']");
   await rueda.scrollIntoViewIfNeeded();
   await expect(rueda.locator("[data-gif-mini] img")).toHaveAttribute("src", /wheel-rollerout\.gif/);
@@ -998,7 +998,7 @@ test("día A en Navy: el press sigue en polea y rompecocos ya no está en el dí
   if (await abrirA1.count()) await abrirA1.click();
   await expect(a1.locator("[data-maquina-linea]")).toHaveText("en poleas");
   const mini = a1.locator("[data-gif-mini] img");
-  await expect(mini).toHaveAttribute("src", /cable-seated-chest-press\.gif/);
+  await expect(mini).toHaveAttribute("src", /dumbbell-bench-press\.gif/);
   await expect(mini).not.toHaveAttribute("src", /lever-chest-press/);
   await scrollAboveTabs(page, mini);
   const miniBox = await mini.boundingBox();
@@ -1010,7 +1010,7 @@ test("día A en Navy: el press sigue en polea y rompecocos ya no está en el dí
   await mini.click();
   const grande = page.locator("[data-gif-grande] img");
   await expect(grande).toBeVisible();
-  await expect(grande).toHaveAttribute("src", /cable-seated-chest-press\.gif/);
+  await expect(grande).toHaveAttribute("src", /dumbbell-bench-press\.gif/);
   const gBox = await grande.boundingBox();
   const vw = page.viewportSize().width;
   const vh = page.viewportSize().height;

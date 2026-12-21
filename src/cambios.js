@@ -31,12 +31,15 @@ export const CAMBIOS = [
   { id: "header_scroll", ex: "", fecha: "2026-10-24", cuando: "sesion", nombre: "Header visible al subir" },
   { id: "sesion_pintura", ex: "", fecha: "2026-10-24", cuando: "sesion", nombre: "La sesión ya no se pone negra al bajar" },
   { id: "maquina_por_gym", ex: "", fecha: "2026-11-07", cuando: "gym", nombre: "La máquina de cada ejercicio, según el gym" },
+  { id: "a1_gif_mancuernas", ex: "a1", fecha: "2026-12-20", cuando: "ejercicio", nombre: "Press de pecho con mancuernas en banca", gymNombre: "Navy", gymId: "gym-technogym" },
   { id: "navy_a1_poleas", ex: "a1", fecha: "2026-11-07", cuando: "ejercicio", nombre: "En Navy: chest press en poleas", gymNombre: "Navy", gymId: "gym-technogym" },
   { id: "a1_alterno_mangueras", ex: "a1", fecha: "2026-12-16", cuando: "ejercicio", nombre: "Chest press en banca con mangueras" },
   { id: "gifs_rotacion_hombro", ex: "wRotE", fecha: "2026-12-16", cuando: "ejercicio", nombre: "Gifs de rotación de hombro" },
   { id: "cierre_running", ex: "", fecha: "2026-10-28", cuando: "running", nombre: "Estiramiento final al cerrar Running" },
   { id: "cierre_uno", ex: "", fecha: "2026-10-28", cuando: "running", nombre: "Estiramiento uno por uno con animación" },
   { id: "cierre_fase", ex: "", fecha: "2026-10-28", cuando: "running", nombre: "Primero la carrera, después el estiramiento" },
+  { id: "a5_gif_maquina", ex: "a5", fecha: "2026-12-20", cuando: "ejercicio", nombre: "Laterales en la máquina de la foto" },
+  { id: "c2_gif_sentado", ex: "c2", fecha: "2026-12-16", cuando: "ejercicio", nombre: "Curl femoral sentado" },
 ];
 
 function blank(feedback) {

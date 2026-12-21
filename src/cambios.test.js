@@ -4,16 +4,18 @@ import {
   pendingCambios, recordFeedback, saveCambioTexto,
 } from "./cambios.js";
 
-assert.equal(CAMBIOS.filter((c) => c.cuando === "ejercicio").length, 10);
-assert.deepEqual(CAMBIOS.map((c) => c.ex).filter(Boolean).sort(), ["a1", "a1", "a6", "b10r", "c11", "c4", "c9", "h1", "h3", "wRotE"]);
-assert.equal(cambioForEx({}, "a1").id, "navy_a1_poleas");
-assert.equal(cambioForEx({}, "a1").nombre, "En Navy: chest press en poleas");
+assert.equal(CAMBIOS.filter((c) => c.cuando === "ejercicio").length, 13);
+assert.deepEqual(CAMBIOS.map((c) => c.ex).filter(Boolean).sort(), ["a1", "a1", "a1", "a5", "a6", "b10r", "c11", "c2", "c4", "c9", "h1", "h3", "wRotE"]);
+assert.equal(cambioForEx({}, "a1").id, "a1_gif_mancuernas");
+assert.equal(cambioForEx({}, "a1").nombre, "Press de pecho con mancuernas en banca");
+assert.equal(cambioForEx({}, "a5").nombre, "Laterales en la máquina de la foto");
+assert.equal(cambioForEx({}, "c2").nombre, "Curl femoral sentado");
 assert.equal(cambioForEx({}, "a1", { id: "habitual", nombre: "EW" }).id, "a1_alterno_mangueras");
 assert.equal(cambioForEx({}, "a1", { id: "habitual", nombre: "EW" }).nombre, "Chest press en banca con mangueras");
 assert.equal(cambioForEx({}, "wRotE").id, "gifs_rotacion_hombro");
 assert.equal(cambioForEx({}, "wRotE").nombre, "Gifs de rotación de hombro");
-assert.equal(cambioForEx({}, "a1", { id: "gym-technogym", nombre: "Otro" }).id, "navy_a1_poleas");
-assert.equal(cambioForEx({}, "a1", { id: "gym-custom", nombre: "Navy" }).id, "navy_a1_poleas");
+assert.equal(cambioForEx({}, "a1", { id: "gym-technogym", nombre: "Otro" }).id, "a1_gif_mancuernas");
+assert.equal(cambioForEx({}, "a1", { id: "gym-custom", nombre: "Navy" }).id, "a1_gif_mancuernas");
 assert.equal(cambioForEx({}, "a6").id, "a6_barra_total");
 assert.equal(cambioForEx({}, "a6").nombre, "Press inclinado: peso total con barra");
 

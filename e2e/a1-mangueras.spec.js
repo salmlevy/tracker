@@ -38,7 +38,7 @@ test("rotación de hombro se entiende y a1 puede ser press con mangueras", async
   const abrir = a1.getByRole("button", { name: "Abrir ejercicio" });
   if (await abrir.count()) await abrir.click();
   await expect(a1.locator("[data-maquina-linea]")).toHaveText("en poleas");
-  await expect(a1.locator("[data-gif-mini] img")).toHaveAttribute("src", /cable-seated-chest-press\.gif/);
+  await expect(a1.locator("[data-gif-mini] img")).toHaveAttribute("src", /dumbbell-bench-press\.gif/);
   for (const serie of ["S1", "S2", "S3", "S4"]) await expect(a1.getByText(serie, { exact: true })).toBeVisible();
   const pesoAntes = await a1.locator("[data-set-input='peso']").inputValue();
   const repsAntes = await a1.locator("[data-set-input='reps']").inputValue();
@@ -66,7 +66,7 @@ test("rotación de hombro se entiende y a1 puede ser press con mangueras", async
   await expect(a1.getByRole("button", { name: "Cerrar ejercicio" })).not.toContainText("mangueras");
   await expect(a1.locator("[data-a1-alterno]")).toHaveText("En banca con mangueras");
   await expect(a1.locator("[data-maquina-linea]")).toHaveText("en poleas");
-  await expect(a1.locator("[data-gif-mini] img")).toHaveAttribute("src", /cable-seated-chest-press\.gif/);
+  await expect(a1.locator("[data-gif-mini] img")).toHaveAttribute("src", /dumbbell-bench-press\.gif/);
   await expect(a1.locator("[data-set-input='peso']")).toHaveValue(pesoAntes);
   await expect(a1.locator("[data-set-input='reps']")).toHaveValue(repsAntes);
 });
