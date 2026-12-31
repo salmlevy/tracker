@@ -106,7 +106,7 @@ assert.equal(legs.ex.find((e) => e.id === "c13").type, undefined);
 assert.equal(legs.ex.find((e) => e.id === "c13").lbl, "mancuernas, × lado");
 assert.equal(legs.ex.find((e) => e.id === "c13").nota, "Mancuernas, peso por lado. Da el paso hacia atrás.");
 assert.equal(legs.secs.find((s) => s.t === "Core").note.includes("Rueda o body saw"), false);
-assert.equal(previewSrc(legs.ex.find((e) => e.id === "c4"), "main"), "/previews/c4.gif");
+assert.equal(previewSrc(legs.ex.find((e) => e.id === "c4"), "main"), CLIPS_CDN + "glutes/lever-hip-extension-v-2.gif");
 assert.equal(previewSrc(legs.ex.find((e) => e.id === "c4"), "main", "banca"), CLIPS_CDN + "glutes/glute-bridge-two-legs-on-bench-male.gif");
 assert.equal(previewSrc(legs.ex.find((e) => e.id === "c2"), "main"), CLIPS_CDN + "hamstrings/lever-lying-leg-curl.gif");
 assert.equal(legs.ex.find((e) => e.id === "c12").arranqueKg, 12.5);

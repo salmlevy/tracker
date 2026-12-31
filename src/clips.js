@@ -57,11 +57,13 @@ export const CLIPS = {
   "c2~alt": "hamstrings/standing-single-leg-curl.gif",
   c3: "quads/lever-leg-extension.gif",
   "c3~alt": "quads/resistance-band-leg-extension.gif",
-  /* 26 dic 2026: el default es la máquina. El gif local es hip thrust en Smith.
-     El catálogo v1.1.0 no trae hip thrust en máquina de discos.
+  /* 8 dic 2026: la máquina real es de placas, sin barra y sin Smith.
+     El catálogo v1.1.0 no trae hip thrust en máquina sin barra.
+     El más cercano es la extensión de cadera en palanca, también sin barra.
+     https://github.com/JahelCuadrado/ExerciseGymGifsDB/blob/v1.1.0/glutes/lever-hip-extension-v-2.gif
      La banca sin peso es otra opción, con su propio gif. */
-  c4: "/previews/c4.gif",
-  "c4~maquina": "/previews/c4.gif",
+  c4: "glutes/lever-hip-extension-v-2.gif",
+  "c4~maquina": "glutes/lever-hip-extension-v-2.gif",
   "c4~banca": "glutes/glute-bridge-two-legs-on-bench-male.gif",
   "c4~alt": "glutes/low-glute-bridge-on-floor.gif",
   c5: "abductors/lever-seated-hip-abduction.gif",

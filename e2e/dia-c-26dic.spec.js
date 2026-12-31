@@ -28,7 +28,7 @@ test("c13 deja escribir el peso y c4 separa máquina y banca", async ({ page }) 
 
   const c4 = page.locator("[data-ex-id='c4']");
   await c4.scrollIntoViewIfNeeded();
-  await expect(c4.locator("[data-gif-mini] img")).toHaveAttribute("src", /\/previews\/c4\.gif/);
+  await expect(c4.locator("[data-gif-mini] img")).toHaveAttribute("src", /lever-hip-extension-v-2\.gif/);
   await expect(c4.getByRole("radio", { name: "Máquina" })).toHaveAttribute("aria-checked", "true");
   await c4.getByRole("radio", { name: "Banca" }).click();
   await expect(c4.locator("[data-gif-mini] img")).toHaveAttribute("src", /glute-bridge-two-legs-on-bench-male\.gif/);
@@ -37,6 +37,6 @@ test("c13 deja escribir el peso y c4 separa máquina y banca", async ({ page }) 
   if (await abrirC4.count()) await abrirC4.click();
   await expect(c4.locator("[data-set-input='peso']")).toHaveCount(0);
   await c4.getByRole("radio", { name: "Máquina" }).click();
-  await expect(c4.locator("[data-gif-mini] img")).toHaveAttribute("src", /\/previews\/c4\.gif/);
+  await expect(c4.locator("[data-gif-mini] img")).toHaveAttribute("src", /lever-hip-extension-v-2\.gif/);
   await expect(c4.locator("[data-set-input='peso']")).toBeVisible();
 });
