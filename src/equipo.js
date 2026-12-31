@@ -8,6 +8,8 @@ import { LB2KG, TECHNOGYM_ID } from "./gyms.js";
 export const SALTO_NAVY_KG = {
   c1: 10,
   c8: 10,
+  /* Mancuernas: 14 kg por lado tiene que poder quedar en 14, no saltar a 15. */
+  c13: 2,
 };
 export const SALTO_NAVY_DEFAULT_KG = 2.5;
 export const TOPE_NAVY_KG = {

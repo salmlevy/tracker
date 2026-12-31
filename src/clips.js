@@ -57,8 +57,12 @@ export const CLIPS = {
   "c2~alt": "hamstrings/standing-single-leg-curl.gif",
   c3: "quads/lever-leg-extension.gif",
   "c3~alt": "quads/resistance-band-leg-extension.gif",
-  /* El catálogo no tiene hip thrust en máquina. El puente en banco no carga la columna. */
-  c4: "glutes/glute-bridge-two-legs-on-bench-male.gif",
+  /* 26 dic 2026: el default es la máquina. El gif local es hip thrust en Smith.
+     El catálogo v1.1.0 no trae hip thrust en máquina de discos.
+     La banca sin peso es otra opción, con su propio gif. */
+  c4: "/previews/c4.gif",
+  "c4~maquina": "/previews/c4.gif",
+  "c4~banca": "glutes/glute-bridge-two-legs-on-bench-male.gif",
   "c4~alt": "glutes/low-glute-bridge-on-floor.gif",
   c5: "abductors/lever-seated-hip-abduction.gif",
   "c5~alt": "abductors/side-hip-abduction.gif",

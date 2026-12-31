@@ -2,6 +2,7 @@
    El texto de “qué mejoraría” vive en estado.datos, nunca en el evento. */
 
 export const CAMBIOS = [
+  { id: "c4_banca_o_maquina", ex: "c4", fecha: "2026-12-26", cuando: "ejercicio", nombre: "Hip thrust: máquina o banca sin peso" },
   { id: "c4_gif_maquina", ex: "c4", fecha: "2026-10-09", cuando: "ejercicio", nombre: "Hip thrust en máquina" },
   { id: "c11_de_pie", ex: "c11", fecha: "2026-10-09", cuando: "ejercicio", nombre: "Patada de pie" },
   { id: "c9_tiempo_real", ex: "c9", fecha: "2026-10-09", cuando: "ejercicio", nombre: "Tiempo de la plancha" },
@@ -37,6 +38,8 @@ export const CAMBIOS = [
   { id: "cierre_running", ex: "", fecha: "2026-10-28", cuando: "running", nombre: "Estiramiento final al cerrar Running" },
   { id: "cierre_uno", ex: "", fecha: "2026-10-28", cuando: "running", nombre: "Estiramiento uno por uno con animación" },
   { id: "cierre_fase", ex: "", fecha: "2026-10-28", cuando: "running", nombre: "Primero la carrera, después el estiramiento" },
+  { id: "c13_mancuernas_lado", ex: "c13", fecha: "2026-12-26", cuando: "ejercicio", nombre: "Zancada con mancuernas por lado" },
+  { id: "c14_una_opcion", ex: "c14", fecha: "2026-12-26", cuando: "ejercicio", nombre: "Rueda o body saw, una sola opción" },
 ];
 
 function blank(feedback) {

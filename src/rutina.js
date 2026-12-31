@@ -320,12 +320,12 @@ const NOMBRE_PUSH = {
    el catálogo para el historial y no entran en el día. */
 const LEGS = [
   { t: "Prensa", note: "Solo. 2 min entre series.", ids: [["c1", 3]], descanso: 120 },
-  { t: "Zancada", note: "Sin peso, hacia atrás. 75 s entre series.", ids: [["c13", 2]], descanso: 75 },
+  { t: "Zancada", note: "Mancuernas, peso por lado, hacia atrás. 75 s entre series.", ids: [["c13", 2]], descanso: 75 },
   { t: "Pantorrilla", note: "En la prensa, con pausa abajo. 75 s.", ids: [["c8", 3]], descanso: 75 },
   { t: "Par", note: "Alterna una serie de cada uno. 75 s al terminar el par.", ids: [["c2", 3], ["c3", 3]], descanso: 75, par: "curl-extension" },
   { t: "Glúteo", note: "Solo. 90 s entre series.", ids: [["c4", 3]], descanso: 90 },
   { t: "Abductor", note: "75 s entre series.", ids: [["c5", 2]], descanso: 75 },
-  { t: "Core", note: "Rueda o body saw, las mismas series. 60 s.", ids: [["c14", 3]], descanso: 60 },
+  { t: "Core", note: "La opción elegida, las mismas series. 60 s.", ids: [["c14", 3]], descanso: 60 },
   { t: "Plancha lateral", note: "Por lado. 45 s.", ids: [["c15", 2]], descanso: 45 },
   { t: "Pallof", note: "Por lado. 45 s.", ids: [["c12", 2]], descanso: 45 },
   { t: "Crunch", note: "Ligero y corto. 45 s.", ids: [["c16", 2]], descanso: 45 },
@@ -342,7 +342,7 @@ const RANGO_LEGS = {
 const NOTA_LEGS = {
   c1: "Lumbar pegada al respaldo. Baja profundo.",
   c8: "Pausa abajo, sin rebote.",
-  c13: "Sin peso. Da el paso hacia atrás.",
+  c13: "Mancuernas, peso por lado. Da el paso hacia atrás.",
   c14: "Cuando salgan 3×12 limpias, pasa al recorrido completo. Si el dolor pasa de 3/10, vuelve un nivel.",
   c15: "Empieza en rodillas o en los pies, según cómo se sienta.",
   c16: "Ligero y con poco recorrido. Si molesta la espalda, se quita.",
