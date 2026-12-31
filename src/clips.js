@@ -57,8 +57,14 @@ export const CLIPS = {
   "c2~alt": "hamstrings/standing-single-leg-curl.gif",
   c3: "quads/lever-leg-extension.gif",
   "c3~alt": "quads/resistance-band-leg-extension.gif",
-  /* El catálogo no tiene hip thrust en máquina. El puente en banco no carga la columna. */
-  c4: "glutes/glute-bridge-two-legs-on-bench-male.gif",
+  /* 8 dic 2026: la máquina real es de placas, sin barra y sin Smith.
+     El catálogo v1.1.0 no trae hip thrust en máquina sin barra.
+     El más cercano es la extensión de cadera en palanca, también sin barra.
+     https://github.com/JahelCuadrado/ExerciseGymGifsDB/blob/v1.1.0/glutes/lever-hip-extension-v-2.gif
+     La banca sin peso es otra opción, con su propio gif. */
+  c4: "glutes/lever-hip-extension-v-2.gif",
+  "c4~maquina": "glutes/lever-hip-extension-v-2.gif",
+  "c4~banca": "glutes/glute-bridge-two-legs-on-bench-male.gif",
   "c4~alt": "glutes/low-glute-bridge-on-floor.gif",
   c5: "abductors/lever-seated-hip-abduction.gif",
   "c5~alt": "abductors/side-hip-abduction.gif",

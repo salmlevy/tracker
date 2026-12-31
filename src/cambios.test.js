@@ -4,8 +4,11 @@ import {
   pendingCambios, recordFeedback, saveCambioTexto,
 } from "./cambios.js";
 
-assert.equal(CAMBIOS.filter((c) => c.cuando === "ejercicio").length, 10);
-assert.deepEqual(CAMBIOS.map((c) => c.ex).filter(Boolean).sort(), ["a1", "a1", "a6", "b10r", "c11", "c4", "c9", "h1", "h3", "wRotE"]);
+assert.equal(CAMBIOS.filter((c) => c.cuando === "ejercicio").length, 13);
+assert.deepEqual(CAMBIOS.map((c) => c.ex).filter(Boolean).sort(), ["a1", "a1", "a6", "b10r", "c11", "c13", "c14", "c4", "c4", "c9", "h1", "h3", "wRotE"]);
+assert.equal(cambioForEx({}, "c4").id, "c4_banca_o_maquina");
+assert.equal(cambioForEx({}, "c13").nombre, "Zancada con mancuernas por lado");
+assert.equal(cambioForEx({}, "c14").nombre, "Rueda o body saw, una sola opción");
 assert.equal(cambioForEx({}, "a1").id, "navy_a1_poleas");
 assert.equal(cambioForEx({}, "a1").nombre, "En Navy: chest press en poleas");
 assert.equal(cambioForEx({}, "a1", { id: "habitual", nombre: "EW" }).id, "a1_alterno_mangueras");
@@ -17,7 +20,8 @@ assert.equal(cambioForEx({}, "a1", { id: "gym-custom", nombre: "Navy" }).id, "na
 assert.equal(cambioForEx({}, "a6").id, "a6_barra_total");
 assert.equal(cambioForEx({}, "a6").nombre, "Press inclinado: peso total con barra");
 
-assert.equal(cambioForEx({}, "c4").id, "c4_gif_maquina");
+assert.equal(cambioForEx({}, "c4").id, "c4_banca_o_maquina");
+assert.equal(cambioForEx(recordFeedback({}, { id: "c4_banca_o_maquina", util: true }), "c4").id, "c4_gif_maquina");
 assert.equal(cambioForEx({}, "c1"), null);
 assert.equal(cambiosDeSesion({}).length, 13);
 assert.equal(CAMBIOS.find((c) => c.id === "h1_por_lado_polea").nombre, "Rotación externa: reps por lado, gif y polea");
@@ -52,9 +56,9 @@ assert.equal(cambiosDeHome({})[1].nombre, "Inicio sin Logros, solo lo que toca h
 assert.equal(cambiosDeSesion({}).some((c) => c.id === "inicio_solo_hoy"), false);
 assert.equal(CAMBIOS.every((c) => typeof c.nombre === "string" && c.nombre.length > 0), true);
 
-const once = recordFeedback({}, { id: "c4_gif_maquina", util: true });
+const once = recordFeedback(recordFeedback({}, { id: "c4_banca_o_maquina", util: true }), { id: "c4_gif_maquina", util: true });
 assert.equal(cambioForEx(once, "c4"), null);
-assert.equal(pendingCambios(once).length, CAMBIOS.length - 1);
+assert.equal(pendingCambios(once).length, CAMBIOS.length - 2);
 
 const no = recordFeedback({}, { id: "c9_tiempo_real", util: false, texto: "el timer se adelanta" });
 assert.equal(no.texto.c9_tiempo_real, "el timer se adelanta");
@@ -66,7 +70,7 @@ const gone = dismissCambio({}, "notas_teclado");
 assert.equal(cambiosDeSesion(gone).some((c) => c.id === "notas_teclado"), false);
 assert.equal(gone.answered.notas_teclado, undefined);
 
-const props = feedbackEventProps(CAMBIOS[0], false);
+const props = feedbackEventProps(CAMBIOS.find((c) => c.id === "c4_gif_maquina"), false);
 assert.deepEqual(props, { cambio_id: "c4_gif_maquina", util: false, ex: "c4" });
 assert.equal("texto" in props, false);
 const sesion = feedbackEventProps(cambiosDeSesion({})[0], true);

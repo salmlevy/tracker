@@ -134,7 +134,11 @@ function lastTwo(hist, dayId, ex, v, gymId, gyms) {
 function prevFor(hist, dayId, ex, v, gymId, gyms) {
   if (ex.rehabFixed && v !== "alt") return { sets: ex.prev, real: false, historial: false };
   const two = lastTwo(hist, dayId, ex, v, gymId, gyms);
-  if (two.length) return { sets: two[0], real: true, historial: true };
+  if (two.length) {
+    /* c13 se registraba sin peso porque no había campo. Un historial en 0 no es una carga. */
+    if (ex.id === "c13" && two[0].every(([w]) => !(Number(w) > 0))) return { sets: ex.prev, real: false, historial: false };
+    return { sets: two[0], real: true, historial: true };
+  }
   if (v === "alt") return { sets: altPrevSets(ex.prev, ex.alt, ex.step), real: false, historial: false };
   /* fresh: first log starts empty so he can probar fuerza; later sessions use lastTwo */
   if (ex.fresh) return { sets: [], real: false, probe: true, historial: false };
@@ -2066,6 +2070,13 @@ const ExCard = ({ ex, dayId, hist, mode, open, onToggle, onCollapse, log, setLog
   const writingId = useRef("");
   const lastOpt = lastOptFor(hist, dayId, ex, v);
   const opt = resolveOpt(log.opt, lastOpt, ex);
+  const optUi = (v !== "alt" && !banda && ex.opts) ? (ex.opts.find((o) => o.id === opt) || null) : null;
+  const banca = !!(ex.id === "c4" && optUi && optUi.id === "banca");
+  const ficha = banca ? { ...shown, type: "body", lbl: "sin peso" } : shown;
+  const planFicha = banca ? plan.map((s) => ({ ...s, w: 0, wv: 0 })) : plan;
+  const titulo = (optUi && optUi.titulo) || name;
+  const notaVista = (optUi && optUi.nota) || ex.nota;
+  const lblVista = banca ? "sin peso" : lbl;
   useEffect(() => { setFlash(null); setShowInfo(false); }, [v]);
   useEffect(() => { setFlash(null); if (!open) setMas(false); }, [open]);
   useEffect(() => {
@@ -2074,7 +2085,11 @@ const ExCard = ({ ex, dayId, hist, mode, open, onToggle, onCollapse, log, setLog
     setLog(sellar({ ...log, v, opt }));
   }, [opt, lastOpt]); // eslint-disable-line
 
-  const curAt = (k) => (sets[k] ? sets[k] : { w: plan[k].w, r: plan[k].r, wv: plan[k].wv, u: plan[k].u, f: true, done: false });
+  const curAt = (k) => {
+    const base = sets[k] ? sets[k] : { w: planFicha[k].w, r: planFicha[k].r, wv: planFicha[k].wv, u: planFicha[k].u, f: true, done: false };
+    if (!banca) return base;
+    return { ...base, w: 0, wv: 0 };
+  };
   const dueIdx = dueSetIndex(sets, total);
   const allSetsDone = (arr) => total > 0 && Array.from({ length: total }, (_, i) => arr[i]).every((s) => s && s.done);
   const sellar = (next) => (typeof next.dolor === "number" ? next : { ...next, dolor: Number.isFinite(dolorInicio) ? dolorInicio : 0 });
@@ -2111,7 +2126,7 @@ const ExCard = ({ ex, dayId, hist, mode, open, onToggle, onCollapse, log, setLog
   const onVuelta = () => {
     if (clock && clock.stopped) return;
     const now = Date.now();
-    const held = shown.type === "time" ? vueltaHeldSec(clock, now) : null;
+    const held = ficha.type === "time" ? vueltaHeldSec(clock, now) : null;
     if (held != null && dueIdx >= 0) {
       const c = curAt(dueIdx);
       if (!c.done) {
@@ -2158,7 +2173,7 @@ const ExCard = ({ ex, dayId, hist, mode, open, onToggle, onCollapse, log, setLog
     if (!sinEquipo && dicha && !esCargaAxial(dicha) && claveMaquina(dicha) !== claveMaquina(maqMostrada)) next.maquina = dicha;
     setLog(next);
   };
-  const isW = !sinEquipo && shown.type !== "body" && shown.type !== "time" && shown.type !== "band";
+  const isW = !sinEquipo && ficha.type !== "body" && ficha.type !== "time" && ficha.type !== "band";
   const etiquetaUnidad = viewU === "kg" ? "kg" : "lbs";
   const cambiarUnidad = (e) => {
     e.stopPropagation();
@@ -2167,10 +2182,10 @@ const ExCard = ({ ex, dayId, hist, mode, open, onToggle, onCollapse, log, setLog
     track("unidad_cambiada", { ex: ex.id, unidad: next });
   };
   const win = winForEx(sugerencia ? [] : resuelto.hist, dayId, ex, v, sets, viewU, gymId, gyms);
-  const lineaPasada = prev.historial ? textoSesionPasada(prev.sets, ex.u, viewU, shown.type || ex.type) : "";
-  const lineaSiguiente = prev.historial && plan && plan[0] ? textoSiguiente(prev.sets, plan[0], shown.type, (shown.rng || ex.rng) && (shown.rng || ex.rng)[1], shown.siguiente || ex.siguiente) : "";
+  const lineaPasada = prev.historial && !banca ? textoSesionPasada(prev.sets, ex.u, viewU, ficha.type || ex.type) : "";
+  const lineaSiguiente = prev.historial && !banca && planFicha && planFicha[0] ? textoSiguiente(prev.sets, planFicha[0], ficha.type, (ficha.rng || ex.rng) && (ficha.rng || ex.rng)[1], ficha.siguiente || ex.siguiente) : "";
   const lastNote = lastNoteFor(resuelto.hist, dayId, ex, v);
-  const paso = esNavy(gym) ? desdeKg(saltoKg(ex.id), ex.u === "kg" ? "kg" : "lb") : pasoNativo(gym, shown);
+  const paso = esNavy(gym) ? desdeKg(saltoKg(ex.id), ex.u === "kg" ? "kg" : "lb") : pasoNativo(gym, ficha);
   const hdrBtn = { width: 40, height: 40, flexShrink: 0, padding: 0, boxSizing: "border-box" };
   const mediaMaq = maqMostrada ? mediaMaquina(maqMostrada, ex) : null;
   const gifV = banda ? "alt" : (mediaMaq && mediaMaq.gif ? mediaMaq.v : (v || "main"));
@@ -2197,8 +2212,8 @@ const ExCard = ({ ex, dayId, hist, mode, open, onToggle, onCollapse, log, setLog
           <div style={{ flex: 1, minWidth: 0 }}>
         <div className="flex items-center" style={{ gap: 4, minHeight: 40 }}>
           <button type="button" onClick={toggleOpen} className="text-left" aria-label={open ? "Cerrar ejercicio" : "Abrir ejercicio"} style={{ flex: 1, minWidth: 0, background: "transparent", padding: 0 }}>
-            <span style={{ display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden", whiteSpace: "normal", lineHeight: "22px", maxHeight: 66, fontSize: 18, fontWeight: 600, fontFamily: F.disp, color: doneN >= total ? C.mut : C.txt }}>{name}</span>
-            {ex.nota ? <span data-nota-fija style={{ display: "block", fontSize: 13, lineHeight: "18px", fontWeight: 500, color: C.mut, marginTop: 2 }}>{ex.nota}</span> : null}
+            <span style={{ display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden", whiteSpace: "normal", lineHeight: "22px", maxHeight: 66, fontSize: 18, fontWeight: 600, fontFamily: F.disp, color: doneN >= total ? C.mut : C.txt }}>{titulo}</span>
+            {notaVista ? <span data-nota-fija style={{ display: "block", fontSize: 13, lineHeight: "18px", fontWeight: 500, color: C.mut, marginTop: 2 }}>{notaVista}</span> : null}
           </button>
           {isW && (
             <button type="button" data-unidad onClick={cambiarUnidad} aria-label={"Unidad " + etiquetaUnidad} className="rounded-lg font-bold"
@@ -2213,7 +2228,7 @@ const ExCard = ({ ex, dayId, hist, mode, open, onToggle, onCollapse, log, setLog
             <button type="button" data-quitar-extra aria-label="Quitar ejercicio extra" onClick={(e) => { e.stopPropagation(); onQuitar(); }} className="rounded-lg font-bold" style={{ width: 44, height: 44, flexShrink: 0, fontSize: 22, lineHeight: "40px", color: C.mut, background: "transparent", border: `1px solid ${C.line}` }}>×</button>
           )}
         </div>
-        {!sinEquipo && subMaq && !banda ? <div data-maquina-linea style={{ fontSize: 13, fontWeight: 600, color: C.mut, lineHeight: "18px", marginTop: 2 }}>{subMaq}</div> : null}
+        {!sinEquipo && subMaq && !banda && !banca ? <div data-maquina-linea style={{ fontSize: 13, fontWeight: 600, color: C.mut, lineHeight: "18px", marginTop: 2 }}>{subMaq}</div> : null}
         {planUnico && ex.id === "a1" && ex.alt ? (
           <button type="button" data-a1-alterno onClick={(e) => { e.stopPropagation(); setLog(sellar({ ...log, v: "main", banda: !banda })); }} style={{ display: "block", width: "fit-content", marginTop: 2, minHeight: 32, padding: 0, background: "transparent", color: C.acc, fontSize: 13, fontWeight: 700 }}>{banda ? "Volver al chest press" : "En banca con mangueras"}</button>
         ) : null}
@@ -2223,7 +2238,7 @@ const ExCard = ({ ex, dayId, hist, mode, open, onToggle, onCollapse, log, setLog
             {ex.opts.map((o) => {
               const on = opt === o.id;
               return (
-                <button key={o.id} type="button" role="radio" aria-checked={on} onClick={(e) => { e.stopPropagation(); if (o.id !== opt) { track("ejercicio_cambiado", { ex: ex.id, dia: dayId, opcion: o.id }); setLog(sellar({ ...log, v, opt: o.id })); } }}
+                <button key={o.id} type="button" role="radio" aria-checked={on} onClick={(e) => { e.stopPropagation(); if (o.id !== opt) { track("ejercicio_cambiado", { ex: ex.id, dia: dayId, opcion: o.id }); const setsOpt = ex.id === "c4" && o.id === "banca" ? (log.sets || []).map((s) => (s ? { ...s, w: 0, wv: 0 } : s)) : log.sets; setLog(sellar({ ...log, v, opt: o.id, sets: setsOpt })); } }}
                   className="rounded-xl font-bold" style={{ flex: 1, minHeight: 44, fontSize: 14, color: on ? C.accText : C.txt, background: on ? C.acc : "transparent", border: `1.5px solid ${on ? C.acc : C.line}` }}>{o.n}</button>
               );
             })}
@@ -2266,8 +2281,8 @@ const ExCard = ({ ex, dayId, hist, mode, open, onToggle, onCollapse, log, setLog
               {lastNote ? <div style={{ fontSize: 12, color: C.past, fontStyle: "italic" }}>nota pasada: “{lastNote}”</div> : null}
             </div>
           )}
-          {shown.type === "time" && <VueltaTimer clock={clock} refSec={(plan[dueIdx >= 0 ? dueIdx : plan.length - 1] || {}).r} onVuelta={onVuelta} />}
-          {/2 mancuernas|sin peso|2 piernas|mancuerna/.test(lbl) ? <div data-etiqueta style={{ fontSize: 13, lineHeight: "18px", color: C.txt }}>{lbl}</div> : null}
+          {ficha.type === "time" && <VueltaTimer clock={clock} refSec={(planFicha[dueIdx >= 0 ? dueIdx : planFicha.length - 1] || {}).r} onVuelta={onVuelta} />}
+          {/2 mancuernas|sin peso|2 piernas|mancuerna/.test(lblVista) ? <div data-etiqueta style={{ fontSize: 13, lineHeight: "18px", color: C.txt }}>{lblVista}</div> : null}
           {!planUnico && ex.pasos && ex.pasos.length > 1 ? (
             <div data-pasos className="flex" style={{ gap: 6, flexWrap: "wrap" }}>
               {ex.pasos.map((p) => {
@@ -2281,8 +2296,8 @@ const ExCard = ({ ex, dayId, hist, mode, open, onToggle, onCollapse, log, setLog
           ) : null}
           {lineaPasada ? <div data-sesion-pasada style={{ fontSize: 13, lineHeight: "18px", color: C.mut }}>{lineaPasada}</div> : null}
           {lineaSiguiente ? <div data-siguiente style={{ fontSize: 12, lineHeight: "16px", color: C.mut }}>{lineaSiguiente}</div> : null}
-          {plan.map((p, k) => (
-            <SetRow key={k} idx={k} ex={shown} viewU={viewU} step={paso} ghost={sugerencia ? null : (prev.sets[k] || null)} planT={plan[k]}
+          {planFicha.map((p, k) => (
+            <SetRow key={k} idx={k} ex={ficha} viewU={viewU} step={paso} ghost={sugerencia || banca ? null : (prev.sets[k] || null)} planT={planFicha[k]}
               cur={curAt(k)} locked={k !== dueIdx} update={(patch) => updateAt(k, patch)} onCheck={() => checkAt(k)} />
           ))}
           {win && <WinLine>{win.texto}</WinLine>}
@@ -2295,7 +2310,7 @@ const ExCard = ({ ex, dayId, hist, mode, open, onToggle, onCollapse, log, setLog
                   <div style={{ fontWeight: 500, color: C.mut, marginTop: 2 }}>{(sugerencia.texto.match(/de tu último peso en [^.,)]+/) || [sugerencia.texto])[0]}</div>
                 </div>
               )}
-              <div style={{ fontSize: 12, color: C.dim, letterSpacing: 1, fontWeight: 700 }}>{lbl.toUpperCase()} · META {ex.rng[0]}-{ex.rng[1]} {shown.type === "time" ? "SEG" : "REPS"}{retPlan && retPlan.week > chipWeek ? " · " + retPlan.level.pct + "%" : ""}</div>
+              <div style={{ fontSize: 12, color: C.dim, letterSpacing: 1, fontWeight: 700 }}>{lblVista.toUpperCase()} · META {ex.rng[0]}-{ex.rng[1]} {ficha.type === "time" ? "SEG" : "REPS"}{retPlan && retPlan.week > chipWeek ? " · " + retPlan.level.pct + "%" : ""}</div>
               {!planUnico && ex.opts && (
                 <div className="flex gap-2" style={{ flexWrap: "wrap" }}>
                   {ex.opts.map((o) => (
@@ -2310,7 +2325,7 @@ const ExCard = ({ ex, dayId, hist, mode, open, onToggle, onCollapse, log, setLog
                 <button type="button" onClick={() => updateAt(dueIdx, { f: curAt(dueIdx).f === false ? true : false })} style={{ alignSelf: "flex-start", minHeight: 32, padding: 0, background: "transparent", color: curAt(dueIdx).f === false ? C.warn : C.mut, fontSize: 13, fontWeight: 700 }}>{curAt(dueIdx).f === false ? "Técnica rota" : "Técnica ok"}</button>
               )}
               {prev.probe && <div style={{ fontSize: 12, color: C.mut }}>Probar fuerza: pon la carga de este lado. No hay serie anterior.</div>}
-              {!sinEquipo && shown.type !== "body" && shown.type !== "time" && !sugerencia && v === "alt" && !prev.real && !prev.probe && <div style={{ fontSize: 12, color: C.warn }}>Pesos estimados para la variante: calibra y quedan guardados aparte.</div>}
+              {!sinEquipo && ficha.type !== "body" && ficha.type !== "time" && !sugerencia && v === "alt" && !prev.real && !prev.probe && <div style={{ fontSize: 12, color: C.warn }}>Pesos estimados para la variante: calibra y quedan guardados aparte.</div>}
             </div>
           )}
           <NoteField ambito="gym" rows={1} initial={log.note || ""} onCommit={guardarNota} ph="Nota" files={{ items: log.adjuntos, onChange: (adjuntos) => setLog(sellar({ ...log, v, adjuntos })), ambito: "gym", ex: ex.id }} />

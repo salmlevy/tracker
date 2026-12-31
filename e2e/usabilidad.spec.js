@@ -956,9 +956,12 @@ test("legs: par, rueda o body saw, y los gif nuevos", async ({ page }) => {
   const rueda = page.locator("[data-ex-id='c14']");
   await rueda.scrollIntoViewIfNeeded();
   await expect(rueda.locator("[data-gif-mini] img")).toHaveAttribute("src", /wheel-rollerout\.gif/);
+  await expect(rueda.getByRole("button", { name: "Abrir ejercicio" })).toContainText("Rueda abdominal");
   await rueda.getByRole("radio", { name: "Body saw" }).click();
   await expect(rueda.locator("[data-gif-mini] img")).toHaveAttribute("src", /roller-body-saw\.gif/);
-  await expect(rueda).toContainText("3×12");
+  await expect(rueda.getByRole("button", { name: "Abrir ejercicio" })).toContainText("Body saw");
+  await expect(rueda.getByRole("button", { name: "Abrir ejercicio" })).not.toContainText("Rueda abdominal");
+  await expect(rueda).toContainText("Antebrazos apoyados");
   await expect(page.locator("[data-ex-id='c15']")).toContainText("rodillas o en los pies");
   await expect(page.locator("[data-ex-id='c16']")).toContainText("Ligero y con poco recorrido");
   await expect(page.locator("[data-ex-id='c16'] [data-gif-mini] img")).toHaveAttribute("src", /cable-kneeling-crunch\.gif/);
